@@ -1,0 +1,21 @@
+plugins { id 'com.android.application' }
+android {
+  namespace 'jp.marionette.kokucho'
+  compileSdk 34
+  defaultConfig {
+    applicationId 'jp.marionette.kokucho'
+    minSdk 26
+    targetSdk 34
+    versionCode (System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int
+    versionName '1.0'
+  }
+  signingConfigs {
+    fixed { storeFile file('kokucho.keystore'); storePassword 'kokucho'; keyAlias 'kokucho'; keyPassword 'kokucho' }
+  }
+  buildTypes {
+    debug { signingConfig signingConfigs.fixed }
+    release { minifyEnabled false; signingConfig signingConfigs.fixed }
+  }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies { implementation 'androidx.webkit:webkit:1.11.0' }

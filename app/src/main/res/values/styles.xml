@@ -1,0 +1,9 @@
+<resources>
+  <style name="Theme" parent="android:Theme.Material.Light.NoActionBar">
+    <item name="android:statusBarColor">#f4efe4</item>
+    <item name="android:navigationBarColor">#fbf8f1</item>
+    <item name="android:windowLightStatusBar">true</item>
+    <item name="android:windowBackground">@color/washi</item>
+  </style>
+  <color name="washi">#f4efe4</color>
+</resources>
