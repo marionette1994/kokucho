@@ -51,12 +51,12 @@ header h1{font-size:34px;display:flex;align-items:center;gap:10px}
 .recent h2{font-size:20px;margin-bottom:8px}
 </style>
 <div id="buttons">
-<h2 class="sec">タイムスタンプ<span class="mute">タップした瞬間の時刻を刻む</span></h2>
-<div class="grid stamp" id="stampBtns"></div>
-<h2 class="sec">ログ<span class="mute">タップで開始、もう一度で終了</span></h2>
-<div class="grid" id="logBtns"></div>
+<div id="pStamp"><h2 class="sec">タイムスタンプ<span class="mute">タップした瞬間の時刻を刻む</span></h2>
+<div class="grid stamp" id="stampBtns"></div></div>
+<div id="pLog" hidden><h2 class="sec">ログ<span class="mute">タップで開始、もう一度で終了</span></h2>
+<div class="grid" id="logBtns"></div></div>
 </div>
-<div class="recent"><h2>今日の記録</h2><div id="today"></div></div>
+<div class="recent"><h2 id="todayH">今日の記録</h2><div id="today"></div></div>
 </section>
 
 <section id="v-cal" hidden>
@@ -145,7 +145,7 @@ textarea{min-height:110px;font-size:13px}
 </main>
 
 <style>
-nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
 nav button{border:0;background:transparent;font-size:12px;white-space:nowrap;padding:0 2px;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px;color:var(--mute)}
 nav button b{font-family:"Shippori Mincho",serif;font-size:19px}
 nav button.on{color:var(--shu)}
@@ -163,7 +163,8 @@ dialog label{display:block;margin:10px 0 4px;font-size:13px;color:var(--mute)}
 #toast.on{opacity:1}
 </style>
 <nav id="nav">
-<button data-v="home" class="on"><b>刻</b>記録</button>
+<button data-v="stamp" class="on"><b>刻</b>スタンプ</button>
+<button data-v="log"><b>録</b>ログ</button>
 <button data-v="cal"><b>暦</b>カレンダー</button>
 <button data-v="graph"><b>図</b>グラフ</button>
 <button data-v="search"><b>探</b>メモ検索</button>
@@ -262,7 +263,9 @@ const recHTML=r=>{const b=btnOf(r.b);const running=r.e===undefined||r.e===null&&
  const span=r.e!==undefined&&r.e!==null;const isRun=Object.values(S.run).includes(r.id);
  return `<button class="rec" data-r="${r.id}" style="--c:${b.color}"><div class="top"><span class="lb">${esc(b.name)}</span>${span?`<span class="dur">${fDur(durOf(r))}</span>`:isRun?`<span class="dur">計測中</span>`:''}</div>
  <div class="d">${fDate(r.s)} ${fTime(r.s)}${span?` – ${fTime(r.e)}`:isRun?' –':''}　${esc(b.folder)}</div>${tagsOf(r)}${r.memo?`<div class="memo">${esc(r.memo)}</div>`:''}</button>`};
-function renderToday(){const t0=dayStart(Date.now());const l=S.recs.filter(r=>r.s>=t0).sort((a,b)=>b.s-a.s);
+function renderToday(){const t0=dayStart(Date.now()),lg=view==='log';const l=S.recs.filter(r=>r.s>=t0&&isLog(r)===lg).sort((a,b)=>b.s-a.s);
+ const tot=lg?l.reduce((a,r)=>a+(r.e!=null?durOf(r):Date.now()-r.s),0):0;
+ $('todayH').textContent=lg?`今日のログ（合計 ${fHM(tot)}）`:`今日のタイムスタンプ（${l.length}件）`;
  $('today').innerHTML=l.length?l.map(recHTML).join(''):'<p class="mute">まだ記録がありません。上のボタンをタップしてください。</p>'}
 function tick(){const now=new Date();$('clock').textContent=`${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
  document.querySelectorAll('[data-run]').forEach(el=>{const r=S.recs.find(x=>x.id===S.run[el.dataset.run]);if(r)el.textContent=fDur(Date.now()-r.s)})}
@@ -389,14 +392,15 @@ $('mdCopy').onclick=()=>{const t0=dayStart(Date.now());const l=S.recs.filter(r=>
  copy(`## 刻帖 ${fDate(t0)}\n`+l.map(r=>{const b=btnOf(r.b);return `- ${fTime(r.s).slice(0,5)}${r.e!=null?'–'+fTime(r.e).slice(0,5)+` (${fHM(durOf(r))})`:''} ${b.name}${isLog(r)&&(r.m||r.p)?' ['+[r.m&&modeOf(r.m).name,r.p&&projOf(r.p).name].filter(Boolean).join('/')+']':''}${r.memo?' — '+r.memo:''}`}).join('\n'),'Markdownをコピーしました')};
 
 /* ---------- nav ---------- */
-let view='home';
-function show(v){view=v;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
- ['home','cal','graph','search','set'].forEach(k=>$('v-'+k).hidden=k!==v);renderView();scrollTo(0,0)}
+let view=['stamp','log'].includes(S.set.tab)?S.set.tab:'stamp';
+function show(v){view=v;if(v==='stamp'||v==='log'){S.set.tab=v;save()}document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+ const sec=v==='stamp'||v==='log'?'home':v;['home','cal','graph','search','set'].forEach(k=>$('v-'+k).hidden=k!==sec);
+ $('pStamp').hidden=v!=='stamp';$('pLog').hidden=v!=='log';renderView();scrollTo(0,0)}
 $('nav').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)show(b.dataset.v)});
-function renderView(){({home:()=>{renderButtons();renderToday()},cal:renderCal,graph:renderGraph,search:renderSearch,set:renderSet})[view]()}
+function renderView(){const home=()=>{renderButtons();renderToday()};({stamp:home,log:home,cal:renderCal,graph:renderGraph,search:renderSearch,set:renderSet})[view]()}
 function renderAll(){renderView()}
-window.kokuchoBack=()=>{const d=document.querySelector('dialog[open]');if(d){d.close();return true}if(view!=='home'){show('home');return true}return false};
-applyFs();delete S.mode;save();renderButtons();renderToday();
+window.kokuchoBack=()=>{const d=document.querySelector('dialog[open]');if(d){d.close();return true}if(view!=='stamp'&&view!=='log'){show(S.set.tab||'stamp');return true}return false};
+applyFs();delete S.mode;save();show(view);
 if(S.sample){$('today').insertAdjacentHTML('afterend','<p class="mute" id="smp">表示中の記録はお試し用のサンプルです。設定のバックアップ読み込みか、記録を削除して使い始めてください。</p>');delete S.sample;save()}
 }
 </script>
