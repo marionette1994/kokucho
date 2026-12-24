@@ -1,4 +1,10 @@
 plugins { id 'com.android.application' }
+
+// 署名鍵はリポジトリに置かない。環境変数（GitHub の Secrets）から読み、なければ release のビルドを止める。
+def ksFile = System.getenv('KOKUCHO_KEYSTORE_FILE')
+def ksPass = System.getenv('KOKUCHO_KEYSTORE_PASSWORD')
+def hasKey = ksFile && ksPass && new File(ksFile).isFile()
+
 android {
   namespace 'jp.marionette.kokucho'
   compileSdk 34
@@ -7,15 +13,20 @@ android {
     minSdk 26
     targetSdk 34
     versionCode Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '1')
-    versionName '1.0'
+    versionName '1.1'
   }
   signingConfigs {
-    fixed { storeFile file('kokucho.keystore'); storePassword 'kokucho'; keyAlias 'kokucho'; keyPassword 'kokucho' }
+    if (hasKey) {
+      release { storeFile new File(ksFile); storeType 'PKCS12'; storePassword ksPass; keyAlias 'kokucho'; keyPassword ksPass }
+    }
   }
   buildTypes {
-    debug { signingConfig signingConfigs.fixed }
-    release { minifyEnabled false; signingConfig signingConfigs.fixed }
+    release { minifyEnabled false; debuggable false; if (hasKey) signingConfig signingConfigs.release }
   }
   compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+gradle.taskGraph.whenReady { graph ->
+  if (!hasKey && graph.allTasks.any { it.project == project && it.name.toLowerCase().contains('release') })
+    throw new GradleException('署名鍵がありません。KOKUCHO_KEYSTORE_FILE と KOKUCHO_KEYSTORE_PASSWORD を設定してください。')
 }
 dependencies { implementation 'androidx.webkit:webkit:1.11.0' }

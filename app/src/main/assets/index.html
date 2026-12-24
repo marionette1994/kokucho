@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>刻帖</title>
 <meta name="claude:search" content="時刻と作業時間をワンタップで記録するタイムログ帳。ボタンを押すと時刻を刻むか、開始と終了で作業時間を測り、メモを添えて残せる。記録はカレンダー、ラベル別グラフ、メモ検索で振り返り、CSVやJSONバックアップで書き出せる。和紙と墨と朱の意匠のタイムトラッカー。">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
+<!-- 外へつながる先は Todoist と GitHub の API だけに限る -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://api.todoist.com https://api.github.com; base-uri 'none'">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f4efe4,#16130f);--card:light-dark(#fbf8f1,#211d18);--ink:light-dark(#1c1a17,#ece5d6);--mute:light-dark(#7a7266,#9c9384);--line:light-dark(#ddd4c3,#3a342b);--shu:light-dark(#c0392b,#e0604f);--fs:16px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -49,12 +49,23 @@ header h1{font-size:34px;display:flex;align-items:center;gap:10px}
 .tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:2px}
 .tg{font-size:12px;padding:1px 7px;border-radius:999px;border:1px solid var(--c);color:var(--ink);background:color-mix(in srgb,var(--c) 14%,transparent)}
 .recent h2{font-size:20px;margin-bottom:8px}
+#impMsg{margin:8px 0;white-space:pre-line}#impMsg.err{color:var(--shu);font-size:14px}
+.tk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;margin:8px 0}
+.tk .rb{min-height:64px;gap:4px;overflow-wrap:anywhere}
+.ts{display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center}
+.ts a{color:var(--mute);font-size:13px;padding:6px 10px}
+.tk details,.dn{grid-column:1/-1}.tk details p{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0}
+summary{cursor:pointer;color:var(--mute);font-size:13px;padding:6px 0}
 </style>
 <div id="buttons">
 <div id="pStamp"><h2 class="sec">タイムスタンプ<span class="mute">タップした瞬間の時刻を刻む</span></h2>
 <div class="grid stamp" id="stampBtns"></div></div>
 <div id="pLog" hidden><h2 class="sec">ログ<span class="mute">タップで開始、もう一度で終了</span></h2>
-<div class="grid" id="logBtns"></div></div>
+<div class="grid" id="logBtns"></div>
+<h2 class="sec">取り込んだ作業<span class="mute">タップで開始、もう一度で終了。「済」で一覧から消す</span></h2>
+<div class="btns"><button id="impTodo">Todoist を取り込む</button><button id="impIssue">ISSUE を更新</button></div>
+<p id="impMsg" class="mute" role="status" hidden></p>
+<div id="tasks"></div></div>
 </div>
 <div class="recent"><h2 id="todayH">今日の記録</h2><div id="today"></div></div>
 </section>
@@ -106,7 +117,7 @@ header h1{font-size:34px;display:flex;align-items:center;gap:10px}
 .rec .top{display:flex;justify-content:space-between;gap:8px;font-variant-numeric:tabular-nums}
 .rec .lb{font-weight:700}.rec .d{font-size:13px;color:var(--mute)}
 .rec .memo{margin-top:4px;white-space:pre-wrap;font-size:15px}
-.rec .dur{font-weight:700;color:var(--shu)}
+.rec .dur{font-weight:700;color:var(--shu);white-space:nowrap}
 </style>
 <div class="filters"><select id="fFolder" aria-label="フォルダ"></select><select id="fLabel" aria-label="ラベル"></select><select id="fMode" aria-label="モード"></select><select id="fProj" aria-label="プロジェクト"></select></div>
 <input id="q" type="search" placeholder="メモを検索（_ でメモありのみ）" aria-label="メモ検索">
@@ -135,6 +146,15 @@ textarea{min-height:110px;font-size:13px}
 <div class="box"><h2>記録ボタン</h2><div id="sBtns"></div><div class="btns"><button id="sAdd">ボタンを追加</button></div></div>
 <div class="box"><h2>モード</h2><p class="mute">ログの性質（集中・作業など）。名前は直接書き換えられます。</p><div id="sModes"></div><div class="btns"><input id="newMode" placeholder="新しいモード" style="flex:1"><button id="addMode">追加</button></div></div>
 <div class="box"><h2>プロジェクト</h2><p class="mute">ログがどの取り組みに属するか。</p><div id="sProjs"></div><div class="btns"><input id="newProj" placeholder="新しいプロジェクト" style="flex:1"><button id="addProj">追加</button></div></div>
+<div class="box" id="tokBox"><h2>取り込みのトークン</h2>
+<p class="mute">この端末の専用の場所に保存し、バックアップには入れません。保存したトークンは画面に表示しません。</p>
+<label for="tk-todoist">Todoist の API トークン <span class="mute" id="ts-todoist"></span></label>
+<input type="password" id="tk-todoist" autocomplete="off" autocapitalize="off" spellcheck="false">
+<div class="btns" style="margin-bottom:14px"><button data-tsave="todoist">保存</button><button data-tdel="todoist">削除</button></div>
+<label for="tk-github">GitHub のトークン <span class="mute" id="ts-github"></span></label>
+<input type="password" id="tk-github" autocomplete="off" autocapitalize="off" spellcheck="false">
+<div class="btns"><button data-tsave="github">保存</button><button data-tdel="github">削除</button></div>
+</div>
 <div class="box"><h2>データ</h2>
 <p class="mute">記録はこの端末のブラウザ内に保存されます。機種変更の前にバックアップを書き出してください。</p>
 <div class="btns"><button id="csvCopy">CSVをコピー</button><button id="csvDl">CSVを保存</button><button id="jsCopy">バックアップをコピー</button><button id="jsDl">バックアップを保存</button></div>
@@ -222,19 +242,28 @@ const sample=()=>{const modes=defModes(),projects=defProjs();
 let S;
 try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
 if(!S||!S.buttons)S=sample();
+/* 取り込んだ作業。記録ボタン（S.buttons）とは別の配列 S.tasks に持つ。
+   done=済にした時刻、off=ISSUE が対象から外れた、closed=Todoist 側を完了にできた */
+const SRC={todoist:{name:'Todoist',color:'#b9862b'},issue:{name:'ISSUE',color:'#2e6f8e'}};
+const normTasks=a=>(Array.isArray(a)?a:[]).filter(t=>t&&t.id&&t.key&&SRC[t.src]).map(t=>({id:String(t.id),src:t.src,key:String(t.key),name:String(t.name||'（無題）'),note:String(t.note||''),due:String(t.due||''),num:+t.num||0,ms:String(t.ms||''),at:+t.at||0,done:+t.done||0,off:!!t.off,closed:!!t.closed}));
 const isRunRec=r=>Object.values(S.run||{}).includes(r.id);
 const isLog=r=>r.e!=null||isRunRec(r);
-function migrate(){S.run=S.run||{};S.set={vib:true,fs:16,day:0,...S.set};
+function migrate(){S.run=S.run||{};S.tasks=normTasks(S.tasks);
+ // 保存の直後にアプリが落ちたときの控え（ネイティブ側）から、欠けた分だけ戻す
+ try{normTasks(JSON.parse(window.Android?.journalGet?.()||'[]')).forEach(t=>{if(!S.tasks.some(x=>x.id===t.id||x.key===t.key))S.tasks.push(t)})}catch(e){}
+ S.set={vib:true,fs:16,day:0,...S.set};
  if(!S.modes)S.modes=defModes();if(!S.projects)S.projects=defProjs();
  S.buttons.forEach(b=>{if(!b.type)b.type=S.recs.some(r=>r.b===b.id&&isLog(r))||S.run[b.id]||!S.recs.some(r=>r.b===b.id)?'log':'stamp';if(b.mode==null)b.mode='';if(b.proj==null)b.proj=''});
  S.recs.forEach(r=>{if(isLog(r)){const b=S.buttons.find(x=>x.id===r.b);if(r.m==null)r.m=b?.mode||'';if(r.p==null)r.p=b?.proj||''}})}
 migrate();
-const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+const save=()=>{try{const j=JSON.stringify(S);localStorage.setItem(K,j);return localStorage.getItem(K)===j}catch(e){return false}};
 const NONE={name:'なし',color:'#9c9384'};
 const modeOf=id=>S.modes.find(x=>x.id===id)||NONE,projOf=id=>S.projects.find(x=>x.id===id)||NONE;
 const opts=(arr,none='なし')=>`<option value="">${none}</option>`+arr.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
 const tagsOf=r=>isLog(r)&&(r.m||r.p)?`<div class="tags">${r.m?`<span class="tg" style="--c:${modeOf(r.m).color}">${esc(modeOf(r.m).name)}</span>`:''}${r.p?`<span class="tg" style="--c:${projOf(r.p).color}">${esc(projOf(r.p).name)}</span>`:''}</div>`:'';
-const btnOf=id=>S.buttons.find(b=>b.id===id)||{name:'（削除済み）',folder:'',color:'#888'};
+const taskBtn=t=>t&&{id:t.id,name:t.name,folder:SRC[t.src].name,color:SRC[t.src].color,type:'log',mode:'',proj:''};
+const hasRec=t=>S.recs.some(r=>r.b===t.id);
+const btnOf=id=>S.buttons.find(b=>b.id===id)||taskBtn(S.tasks.find(t=>t.id===id))||{name:'（削除済み）',folder:'',color:'#888'};
 const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),1600)};
 const vib=()=>{if(S.set.vib)try{navigator.vibrate?.(30)}catch(e){}};
 const dayStart=t=>{const d=new Date(t-S.set.day*3600e3);d.setHours(0,0,0,0);return d.getTime()+S.set.day*3600e3};
@@ -246,7 +275,7 @@ function renderButtons(){
   return `<button class="rb${run?' run':''}" data-b="${b.id}" style="--c:${b.color}"><small>${esc(b.folder)}</small><b>${esc(b.name)}</b>${run?`<span class="t" data-run="${b.id}"></span>`:`<small>${b.type==='log'?esc(mp||'開始'):'時刻を刻む'}</small>`}</button>`};
  $('stampBtns').innerHTML=S.buttons.filter(b=>b.type==='stamp').map(one).join('')+`<button class="add" data-add="stamp">＋ 追加</button>`;
  $('logBtns').innerHTML=S.buttons.filter(b=>b.type==='log').map(one).join('')+`<button class="add" data-add="log">＋ 追加</button>`;
- tick()}
+ renderTasks();tick()}
 function press(id){vib();const now=Date.now();
  if(S.run[id]){const r=S.recs.find(x=>x.id===S.run[id]);if(r)r.e=now;delete S.run[id];toast(`${btnOf(id).name} 終了 ${fDur(durOf(r||{}))}`)}
  else if(btnOf(id).type==='log'){const bb=btnOf(id);const r={id:uid(),b:id,m:bb.mode||'',p:bb.proj||'',s:now,memo:''};S.recs.push(r);S.run[id]=r.id;toast(`${btnOf(id).name} 開始`)}
@@ -271,10 +300,128 @@ function tick(){const now=new Date();$('clock').textContent=`${pad(now.getHours(
  document.querySelectorAll('[data-run]').forEach(el=>{const r=S.recs.find(x=>x.id===S.run[el.dataset.run]);if(r)el.textContent=fDur(Date.now()-r.s)})}
 setInterval(tick,1000);
 
+/* ---------- 取り込んだ作業 ---------- */
+const GH_REPO='marionette1994/life_note',TD_PROJECT='刻帖';
+const md=s=>s?`${+s.slice(5,7)}/${+s.slice(8,10)}`:'';
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const dueDay=s=>/Z$/.test(s)?ymd(new Date(s)):s.slice(0,10);
+function renderTasks(){
+ const ord=(a,b)=>a.src!==b.src?(a.src==='todoist'?-1:1):a.src==='todoist'?a.due.localeCompare(b.due)||a.at-b.at:b.num-a.num;
+ const l=S.tasks.filter(t=>S.run[t.id]||!t.done&&!t.off).sort(ord);
+ const d=S.tasks.filter(t=>t.done&&!t.off&&!S.run[t.id]).sort((a,b)=>b.done-a.done).slice(0,30);
+ $('tasks').innerHTML=(l.map(t=>{const run=S.run[t.id],id=esc(t.id),sub=t.src==='todoist'?(t.due?`期限 ${md(dueDay(t.due))}`:''):t.ms;
+  return `<div class="tk"><button class="rb${run?' run':''}" data-k="${id}" style="--c:${SRC[t.src].color}"><small>${esc([SRC[t.src].name,sub].filter(Boolean).join(' · '))}</small><b>${esc(t.name)}</b>${run?`<span class="t" data-run="${id}"></span>`:'<small>開始</small>'}</button><div class="ts"><button data-done="${id}">済</button>${t.num?`<a href="https://github.com/${GH_REPO}/issues/${t.num}" target="_blank" rel="noopener">開く</a>`:''}</div>${t.note?`<details><summary>メモ</summary><p class="mute">${esc(t.note)}</p></details>`:''}</div>`}).join('')||'<p class="mute">取り込んだ作業はありません。</p>')
+ +(d.length?`<details class="dn"><summary>済にした作業（${d.length}件）</summary>${d.map(t=>`<div class="bl" style="--c:${SRC[t.src].color}"><i></i><span>${esc(t.name)}</span><button data-undo="${esc(t.id)}">戻す</button></div>`).join('')}</details>`:'')}
+$('tasks').addEventListener('click',e=>{const k=e.target.closest('[data-k]'),dn=e.target.closest('[data-done]'),un=e.target.closest('[data-undo]');
+ if(k)return press(k.dataset.k);
+ const id=dn?.dataset.done||un?.dataset.undo,t=S.tasks.find(x=>x.id===id);if(!t)return;
+ if(dn&&S.run[id])return toast('計測中です。先に終了してください');
+ t.done=dn?Date.now():0;toast(save()?(dn?'済にしました':'一覧に戻しました'):'保存できませんでした');renderButtons()});
+
+/* トークンはネイティブ側だけに置く。ブラウザで開いたときは画面を閉じるまでの間だけ覚える */
+const memTok={};
+const tok={get:k=>window.Android?.tokenGet?Android.tokenGet(k):memTok[k]||'',
+ set:(k,v)=>window.Android?.tokenSet?Android.tokenSet(k,v):(memTok[k]=v,true),
+ del:k=>window.Android?.tokenDel?Android.tokenDel(k):(delete memTok[k],true)};
+const drawTok=()=>['todoist','github'].forEach(k=>$('ts-'+k).textContent=tok.get(k)?'（保存済み）':'（未入力）');
+$('tokBox').addEventListener('click',e=>{const s=e.target.closest('[data-tsave]')?.dataset.tsave,del=e.target.closest('[data-tdel]');
+ if(s){const v=$('tk-'+s).value.trim();if(!/^[\x21-\x7e]+$/.test(v))return toast('トークンを入力してください（半角英数字）');
+  const ok=tok.set(s,v);if(ok)$('tk-'+s).value='';toast(ok?'トークンを保存しました':'トークンを保存できませんでした');drawTok()}
+ if(del){if(!del.dataset.c){del.dataset.c=1;del.textContent='もう一度で削除';return}
+  delete del.dataset.c;del.textContent='削除';toast(tok.del(del.dataset.tdel)?'トークンを削除しました':'トークンを削除できませんでした');drawTok()}});
+
+/* 通信。エラー文は自分で用意した文だけにし、応答の本文や例外の文は出さない */
+const fail=(msg,status)=>Object.assign(new Error(msg),{status,mine:true});
+async function api(svc,url,token,method='GET'){
+ const c=new AbortController(),tm=setTimeout(()=>c.abort(),20000);let res,txt;
+ const headers={Authorization:'Bearer '+token};if(svc==='GitHub'){headers.Accept='application/vnd.github+json';headers['X-GitHub-Api-Version']='2022-11-28'}
+ try{res=await fetch(url,{method,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:c.signal,headers});txt=await res.text()}
+ catch(e){throw fail(`${svc} につながりませんでした（圏外か、通信が不安定です）`,0)}finally{clearTimeout(tm)}
+ const st=res.status;
+ if(!res.ok)throw fail(st===401?`${svc} のトークンが無効か、期限切れです。設定で入れ直してください`
+  :st===429||st===403&&res.headers.get('x-ratelimit-remaining')==='0'?`${svc} の回数制限にかかりました。しばらく待ってからやり直してください`
+  :st===403||st===404&&svc==='GitHub'?`${svc} のトークンに権限がありません。対象と権限を確かめてください（HTTP ${st}）`
+  :`${svc} でエラーが起きました（HTTP ${st}）`,st);
+ if(method!=='GET')return null;
+ try{return JSON.parse(txt)}catch(e){throw fail(`${svc} の応答を読み取れませんでした`,st)}}
+async function todoistAll(path,token){const all=[],seen=new Set();let cur='';
+ for(;;){const j=await api('Todoist',`https://api.todoist.com/api/v1${path}${path.includes('?')?'&':'?'}limit=200${cur?'&cursor='+encodeURIComponent(cur):''}`,token);
+  if(!Array.isArray(j?.results))throw fail('Todoist の応答を読み取れませんでした');
+  all.push(...j.results);cur=j.next_cursor||'';if(!cur)return all;
+  if(seen.has(cur)||seen.size>=50)throw fail('Todoist の件数が多すぎて、最後まで取得できませんでした');seen.add(cur)}}
+async function issuesAll(token){const all=[];
+ for(let p=1;p<=50;p++){const j=await api('GitHub',`https://api.github.com/repos/${GH_REPO}/issues?state=open&per_page=100&page=${p}`,token);
+  if(!Array.isArray(j))throw fail('GitHub の応答を読み取れませんでした');
+  all.push(...j);if(j.length<100)return all}
+ throw fail('ISSUE が多すぎて、最後まで取得できませんでした')}
+const msYM=ms=>{const t=String(ms?.title||''),m=t.match(/(\d{4})\s*年\s*(\d{1,2})\s*月/)||t.match(/(?:^|\D)(\d{4})[\/\-._](\d{1,2})(?:$|\D)/)||String(ms?.due_on||'').match(/^(\d{4})-(\d{2})/);
+ return m&&+m[2]>=1&&+m[2]<=12?+m[1]*100+ +m[2]:null};
+const oneLine=s=>String(s??'').replace(/\s+/g,' ').trim();
+
+/* Todoist を完了にする前に、localStorage とネイティブ側の控えの両方へ書けたことを確かめる */
+const persist=()=>save()&&(!window.Android?.journalSet||Android.journalSet(JSON.stringify(S.tasks.filter(t=>t.src==='todoist'&&(!t.closed||Date.now()-t.at<6e5))))===true);
+
+async function importTodoist(token){
+ const ids=(await todoistAll('/projects',token)).filter(p=>p?.name===TD_PROJECT).map(p=>String(p.id));
+ if(!ids.length)throw fail(`Todoist にプロジェクト「${TD_PROJECT}」がありません。何も取り込んでいません`);
+ const all=[];for(const id of ids)all.push(...(await todoistAll('/tasks?project_id='+encodeURIComponent(id),token)).filter(t=>t&&t.id!=null&&!t.checked&&String(t.project_id)===id));
+ const today=ymd(new Date()),isT=t=>!!t.due?.date&&dueDay(String(t.due.date))<=today,targets=all.filter(isT);
+ // 親を完了にすると子も完了になるので、対象でない子の名前は親のメモに残す
+ const kids=(id,ind='')=>all.filter(t=>String(t.parent_id??'')===String(id)&&!isT(t)).flatMap(t=>[`${ind}・${oneLine(t.content)}${t.due?.date?`（期限 ${md(dueDay(String(t.due.date)))}）`:''}`,...kids(t.id,ind+'　')]);
+ const depth=t=>{let n=0,x=t;while(x?.parent_id!=null&&n<20){x=all.find(y=>String(y.id)===String(x.parent_id));n++}return n};
+ const before=S.tasks.slice(),close=[];let added=0,left=0;
+ for(const t of targets){
+  // 期限は時刻まで含める。繰り返しは完了のたびに期限が進むので、期限が同じ＝まだ完了になっていない回
+  const key=`todoist:${t.id}:${t.due.date}`,ex=S.tasks.find(x=>x.key===key);
+  if(ex?.closed){left++;continue}
+  if(!ex){const sub=kids(t.id);S.tasks.push({id:uid(),src:'todoist',key,name:oneLine(t.content)||'（無題）',note:[String(t.description||'').trim(),sub.length?'サブタスク\n'+sub.join('\n'):''].filter(Boolean).join('\n\n'),due:String(t.due.date),num:0,ms:'',at:Date.now(),done:0,off:false,closed:false});added++}
+  close.push([key,t])}
+ if(close.length&&!persist()){S.tasks=before;save();throw fail('刻帖に保存できなかったので、取り込みをやめました。Todoist 側は変えていません')}
+ drawTasks();
+ let ng=0,why='';close.sort((a,b)=>depth(b[1])-depth(a[1]));
+ for(let i=0;i<close.length;i++){const [key,t]=close[i];
+  try{try{await api('Todoist',`https://api.todoist.com/api/v1/tasks/${encodeURIComponent(t.id)}/close`,token,'POST')}catch(e){if(e.status!==404)throw e}
+   const x=S.tasks.find(y=>y.key===key);if(x)x.closed=true;save()}
+  catch(e){why=e.mine?e.message:'Todoist でエラーが起きました';ng++;if([0,401,403,429].includes(e.status)){ng+=close.length-i-1;break}}}
+ const retry=close.length-added;
+ return{err:!!ng,msg:[added?`Todoist から ${added}件を取り込みました。`:retry?'':'Todoist に、今日と期限切れの新しいタスクはありません。',
+  retry&&!ng?`前回できなかった ${retry}件を、Todoist 側で完了にしました。`:'',
+  ng?`${ng}件は Todoist 側を完了にできませんでした（${why}）。もう一度「Todoist を取り込む」を押すと、完了だけをやり直します。`:'',
+  left?`取り込み済みの ${left}件が Todoist に残っています（二重に完了にしないため、そのままにしました）。`:''].filter(Boolean).join('\n')}}
+
+async function importIssues(token){
+ const n=new Date(),now=n.getFullYear()*100+n.getMonth()+1;
+ const l=(await issuesAll(token)).filter(i=>i&&Number.isInteger(i.number)&&!i.pull_request&&!(i.labels||[]).some(x=>(x?.name??x)==='親タスク')&&(msYM(i.milestone)??Infinity)<=now);
+ const before=JSON.parse(JSON.stringify(S.tasks)),keys=new Set();let added=0;
+ for(const i of l){const key=`gh:${GH_REPO}#${i.number}`,v={name:`#${i.number} ${oneLine(i.title)||'（無題）'}`,ms:oneLine(i.milestone.title)};
+  if(keys.has(key))continue;keys.add(key);const ex=S.tasks.find(t=>t.key===key);
+  if(ex){if(ex.off){ex.off=false;ex.done=0}Object.assign(ex,v)}
+  else{S.tasks.push({id:uid(),src:'issue',key,...v,note:'',due:'',num:i.number,at:Date.now(),done:0,off:false,closed:false});added++}}
+ let gone=0;
+ S.tasks=S.tasks.filter(t=>{if(t.src!=='issue'||keys.has(t.key))return true;if(!t.off){t.off=true;gone++}return !!S.run[t.id]||hasRec(t)});
+ if(!save()){S.tasks=before;throw fail('刻帖に保存できなかったので、更新をやめました')}
+ drawTasks();
+ return{msg:`ISSUE を更新しました（対象 ${keys.size}件${added?`、新しく ${added}件`:''}${gone?`、対象から外れた ${gone}件`:''}）。`}}
+
+let busy=false;
+const drawTasks=()=>{if(view==='log'){renderButtons();renderToday()}};
+const impMsg=(m,err)=>{const el=$('impMsg');el.hidden=!m;el.textContent=m;el.className=err?'err':'mute'};
+async function runImport(k,label,fn){if(busy)return;const t=tok.get(k);
+ if(!t)return impMsg(`先に「設定」の「取り込みのトークン」で、${label} のトークンを入力してください。`,true);
+ busy=true;$('impTodo').disabled=$('impIssue').disabled=true;impMsg(`${label} から取得しています…`);
+ try{const r=await fn(t);impMsg(r.msg,r.err)}catch(e){impMsg(`${e.mine?e.message:'取り込みに失敗しました'}。\n今の一覧はそのままです。`,true)}
+ finally{busy=false;$('impTodo').disabled=$('impIssue').disabled=false}}
+$('impTodo').onclick=()=>runImport('todoist','Todoist',importTodoist);
+$('impIssue').onclick=()=>runImport('github','GitHub',importIssues);
+
 /* ---------- record dialog ---------- */
 let editId=null;
+/* 編集画面のラベル：取り込んだ作業（ログのときだけ）と、今のラベルが削除済みのときの控えも並べる */
+const taskOpts=r=>{const l=S.tasks.filter(t=>t.id===r.b||isLog(r)&&(!t.done&&!t.off||hasRec(t)));
+ return(l.length?`<optgroup label="取り込んだ作業">${l.map(t=>`<option value="${esc(t.id)}">${esc(SRC[t.src].name)} / ${esc(t.name)}</option>`).join('')}</optgroup>`:'')
+ +(S.buttons.some(b=>b.id===r.b)||l.some(t=>t.id===r.b)?'':`<option value="${esc(r.b)}">（削除済み）</option>`)};
 function openRec(id){const r=S.recs.find(x=>x.id===id);if(!r)return;editId=id;
- $('rLabel').innerHTML=S.buttons.map(b=>`<option value="${b.id}">${esc(b.folder?b.folder+' / ':'')}${esc(b.name)}</option>`).join('');$('rLabel').value=r.b;
+ $('rLabel').innerHTML=S.buttons.map(b=>`<option value="${b.id}">${esc(b.folder?b.folder+' / ':'')}${esc(b.name)}</option>`).join('')+taskOpts(r);$('rLabel').value=r.b;
  $('rMode').innerHTML=opts(S.modes);$('rProj').innerHTML=opts(S.projects);$('rMP').hidden=!isLog(r);$('rMode').value=r.m||'';$('rProj').value=r.p||'';
  $('rStart').value=toLocal(r.s);const sp=r.e!=null;$('rEndW').hidden=!sp;$('rEnd').value=sp?toLocal(r.e):'';$('rMemo').value=r.memo||'';$('dRec').showModal()}
 document.addEventListener('click',e=>{const el=e.target.closest('[data-r]');if(el)openRec(el.dataset.r)});
@@ -340,10 +487,10 @@ function renderGraph(){document.querySelectorAll('[data-g]').forEach(b=>b.classL
  $('gDl').innerHTML=nd>1?ds.map(([s],i)=>`<span>${nd<=7||i%5===0?new Date(s).getDate():''}</span>`).join(''):''}
 
 /* ---------- search ---------- */
-function renderFilters(){const fs=[...new Set(S.buttons.map(b=>b.folder).filter(Boolean))];const fv=$('fFolder').value,lv=$('fLabel').value;
+function renderFilters(){const lab=[...S.buttons,...S.tasks.filter(hasRec).map(taskBtn)];const fs=[...new Set(lab.map(b=>b.folder).filter(Boolean))];const fv=$('fFolder').value,lv=$('fLabel').value;
  $('fFolder').innerHTML='<option value="">F 全て</option>'+fs.map(f=>`<option value="${esc(f)}">${esc(f)}</option>`).join('');$('fFolder').value=fs.includes(fv)?fv:'';
- const bs=S.buttons.filter(b=>!$('fFolder').value||b.folder===$('fFolder').value);
- $('fLabel').innerHTML='<option value="">L 全て</option>'+bs.map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join('');$('fLabel').value=bs.some(b=>b.id===lv)?lv:'';
+ const bs=lab.filter(b=>!$('fFolder').value||b.folder===$('fFolder').value);
+ $('fLabel').innerHTML='<option value="">L 全て</option>'+bs.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('');$('fLabel').value=bs.some(b=>b.id===lv)?lv:'';
  const mv=$('fMode').value,pv=$('fProj').value;
  $('fMode').innerHTML='<option value="">M 全て</option>'+S.modes.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');$('fMode').value=S.modes.some(x=>x.id===mv)?mv:'';
  $('fProj').innerHTML='<option value="">P 全て</option>'+S.projects.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');$('fProj').value=S.projects.some(x=>x.id===pv)?pv:''}
@@ -356,7 +503,7 @@ function renderSearch(){renderFilters();const f=$('fFolder').value,lb=$('fLabel'
 
 /* ---------- settings ---------- */
 $('sDay').innerHTML=Array.from({length:12},(_,i)=>`<option value="${i}">${i}時</option>`).join('');
-function renderSet(){$('sVib').checked=S.set.vib;$('sDay').value=S.set.day;renderTags();
+function renderSet(){$('sVib').checked=S.set.vib;$('sDay').value=S.set.day;renderTags();drawTok();
  $('sBtns').innerHTML=S.buttons.map((b,i)=>`<div class="bl" style="--c:${b.color}"><i></i><span>${esc(b.name)} <span class="mute">${b.type==='log'?'ログ':'タイムスタンプ'}${b.folder?' · '+esc(b.folder):''}</span></span><button data-up="${i}" aria-label="上へ">↑</button><button data-eb="${b.id}">編集</button></div>`).join('')}
 $('sBtns').addEventListener('click',e=>{const u=e.target.closest('[data-up]'),ed=e.target.closest('[data-eb]');
  if(u){const i=+u.dataset.up;if(i>0){[S.buttons[i-1],S.buttons[i]]=[S.buttons[i],S.buttons[i-1]];save();renderAll()}}if(ed)openBtn(ed.dataset.eb)});
@@ -387,7 +534,12 @@ $('csvCopy').onclick=()=>copy(csv(),'CSVをコピーしました');
 $('csvDl').onclick=()=>dl(csv(),`kokucho_${stamp()}.csv`,'text/csv');
 $('jsCopy').onclick=()=>copy(JSON.stringify(S),'バックアップをコピーしました');
 $('jsDl').onclick=()=>dl(JSON.stringify(S),`kokucho_backup_${stamp()}.json`,'application/json');
-$('jsIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse((await f.text()).replace(/^\ufeff/,''));if(!d.buttons||!d.recs)throw 0;S=d;migrate();save();applyFs();renderAll();toast('読み込みました')}catch(err){toast('読み込めないファイルです')}e.target.value=''};
+/* ID と色は画面の HTML にそのまま入るので、タグを仕込める文字があるファイルは読まない */
+const checkBackup=d=>{if(!Array.isArray(d.buttons)||!Array.isArray(d.recs))throw 0;
+ [d.buttons,d.recs,d.modes||[],d.projects||[]].forEach(a=>a.forEach(x=>{if(/[<>"'&]/.test(x.id+' '+(x.color||'')))throw 0}))};
+$('jsIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse((await f.text()).replace(/^\ufeff/,''));checkBackup(d);if(busy){toast('取り込みが終わってから読み込んでください');e.target.value='';return}
+ const old=S;try{S=d;migrate()}catch(x){S=old;throw x}if(!save()){S=old;save();toast('保存できないので、読み込みをやめました');e.target.value='';return}
+ applyFs();renderAll();toast('読み込みました')}catch(err){toast('読み込めないファイルです')}e.target.value=''};
 $('mdCopy').onclick=()=>{const t0=dayStart(Date.now());const l=S.recs.filter(r=>r.s>=t0).sort((a,b)=>a.s-b.s);
  copy(`## 刻帖 ${fDate(t0)}\n`+l.map(r=>{const b=btnOf(r.b);return `- ${fTime(r.s).slice(0,5)}${r.e!=null?'–'+fTime(r.e).slice(0,5)+` (${fHM(durOf(r))})`:''} ${b.name}${isLog(r)&&(r.m||r.p)?' ['+[r.m&&modeOf(r.m).name,r.p&&projOf(r.p).name].filter(Boolean).join('/')+']':''}${r.memo?' — '+r.memo:''}`}).join('\n'),'Markdownをコピーしました')};
 
@@ -400,7 +552,7 @@ $('nav').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)
 function renderView(){const home=()=>{renderButtons();renderToday()};({stamp:home,log:home,cal:renderCal,graph:renderGraph,search:renderSearch,set:renderSet})[view]()}
 function renderAll(){renderView()}
 window.kokuchoBack=()=>{const d=document.querySelector('dialog[open]');if(d){d.close();return true}if(view!=='stamp'&&view!=='log'){show(S.set.tab||'stamp');return true}return false};
-applyFs();delete S.mode;save();show(view);
+drawTok();applyFs();delete S.mode;save();show(view);
 if(S.sample){$('today').insertAdjacentHTML('afterend','<p class="mute" id="smp">表示中の記録はお試し用のサンプルです。設定のバックアップ読み込みか、記録を削除して使い始めてください。</p>');delete S.sample;save()}
 }
 </script>
