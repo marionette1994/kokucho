@@ -4,8 +4,10 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Bundle;
+import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -28,6 +30,8 @@ public class MainActivity extends Activity {
     super.onCreate(b);
     web = new WebView(this);
     setContentView(web);
+    // トークン欄を自動入力サービスに保存させない
+    web.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
     WebSettings s = web.getSettings();
     s.setJavaScriptEnabled(true);
     s.setDomStorageEnabled(true);
@@ -84,7 +88,20 @@ public class MainActivity extends Activity {
     }
   }
 
+  // トークン専用。ファイル名を変えるときは res/xml の除外設定（2 つ）も変える
+  private SharedPreferences tokens() { return getSharedPreferences("kokucho_tokens", MODE_PRIVATE); }
+  // 取り込み直後の控え。WebView の localStorage は書き込みが遅れるので、Todoist を完了にする前にここへ確実に書く
+  private SharedPreferences journal() { return getSharedPreferences("kokucho_journal", MODE_PRIVATE); }
+
   class Bridge {
+    private boolean known(String name) { return "todoist".equals(name) || "github".equals(name); }
+    @JavascriptInterface public String tokenGet(String name) { return known(name) ? tokens().getString(name, "") : ""; }
+    @JavascriptInterface public boolean tokenSet(String name, String value) {
+      return known(name) && value != null && tokens().edit().putString(name, value).commit();
+    }
+    @JavascriptInterface public boolean tokenDel(String name) { return known(name) && tokens().edit().remove(name).commit(); }
+    @JavascriptInterface public String journalGet() { return journal().getString("tasks", ""); }
+    @JavascriptInterface public boolean journalSet(String json) { return journal().edit().putString("tasks", json).commit(); }
     @JavascriptInterface public void copy(String text) {
       runOnUiThread(() -> ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("刻帖", text)));
     }
