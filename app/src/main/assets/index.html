@@ -46,6 +46,14 @@ header h1{font-size:34px;display:flex;align-items:center;gap:10px}
 .recent{margin-top:20px}
 .sec{font-size:20px;margin:18px 0 8px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .stamp .rb,.stamp .add{min-height:64px}
+.stamp .rb b{overflow-wrap:anywhere}
+.rb.ok{background:color-mix(in srgb,var(--c) 14%,var(--card))}.rb.ok .st{color:var(--ink);font-weight:700}
+.gh{display:flex;gap:8px;margin:14px 0 8px}
+.gh .f{flex:1;display:flex;align-items:center;gap:8px;text-align:left;font-weight:700;padding:6px 12px}
+.gh .f span{flex:1;overflow-wrap:anywhere}.gh .f small{color:var(--mute);font-size:13px;white-space:nowrap}
+.gh .f i{font-style:normal;color:var(--mute);width:1em}
+.gh .f.all small{color:var(--ink)}
+#grpEdit{margin-top:10px;font-size:13px;color:var(--mute)}
 .tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:2px}
 .tg{font-size:12px;padding:1px 7px;border-radius:999px;border:1px solid var(--c);color:var(--ink);background:color-mix(in srgb,var(--c) 14%,transparent)}
 .recent h2{font-size:20px;margin-bottom:8px}
@@ -59,7 +67,7 @@ summary{cursor:pointer;color:var(--mute);font-size:13px;padding:6px 0}
 </style>
 <div id="buttons">
 <div id="pStamp"><h2 class="sec">タイムスタンプ<span class="mute">タップした瞬間の時刻を刻む</span></h2>
-<div class="grid stamp" id="stampBtns"></div></div>
+<div id="stampBtns"></div><button id="grpEdit">まとまりを作る・編集する</button></div>
 <div id="pLog" hidden><h2 class="sec">ログ<span class="mute">タップで開始、もう一度で終了</span></h2>
 <div class="grid" id="logBtns"></div>
 <h2 class="sec">取り込んだ作業<span class="mute">タップで開始、もう一度で終了。「済」で一覧から消す</span></h2>
@@ -119,7 +127,7 @@ summary{cursor:pointer;color:var(--mute);font-size:13px;padding:6px 0}
 .rec .memo{margin-top:4px;white-space:pre-wrap;font-size:15px}
 .rec .dur{font-weight:700;color:var(--shu);white-space:nowrap}
 </style>
-<div class="filters"><select id="fFolder" aria-label="フォルダ"></select><select id="fLabel" aria-label="ラベル"></select><select id="fMode" aria-label="モード"></select><select id="fProj" aria-label="プロジェクト"></select></div>
+<div class="filters"><select id="fFolder" aria-label="フォルダ"></select><select id="fLabel" aria-label="ラベル"></select><select id="fMode" aria-label="モード"></select><select id="fProj" aria-label="プロジェクト"></select><select id="fGrp" aria-label="まとまり" style="grid-column:1/-1"></select></div>
 <input id="q" type="search" placeholder="メモを検索（_ でメモありのみ）" aria-label="メモ検索">
 <p class="mute" id="sCount"></p>
 <div id="sList"></div>
@@ -144,6 +152,7 @@ textarea{min-height:110px;font-size:13px}
 <label class="row">一日の区切り（時）<select id="sDay" style="width:90px"></select></label>
 </div>
 <div class="box"><h2>記録ボタン</h2><div id="sBtns"></div><div class="btns"><button id="sAdd">ボタンを追加</button></div></div>
+<div class="box" id="grpBox"><h2>まとまり</h2><p class="mute">タイムスタンプをひとまとめにする見出し（例：出勤時の確認事項）。削除しても、中のスタンプと記録は「まとまりなし」として残ります。</p><div id="sGrps"></div><div class="btns"><input id="newGrp" placeholder="新しいまとまり" aria-label="新しいまとまり" style="flex:1"><button id="addGrp">追加</button></div></div>
 <div class="box"><h2>モード</h2><p class="mute">ログの性質（集中・作業など）。名前は直接書き換えられます。</p><div id="sModes"></div><div class="btns"><input id="newMode" placeholder="新しいモード" style="flex:1"><button id="addMode">追加</button></div></div>
 <div class="box"><h2>プロジェクト</h2><p class="mute">ログがどの取り組みに属するか。</p><div id="sProjs"></div><div class="btns"><input id="newProj" placeholder="新しいプロジェクト" style="flex:1"><button id="addProj">追加</button></div></div>
 <div class="box" id="tokBox"><h2>取り込みのトークン</h2>
@@ -173,7 +182,7 @@ dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);co
 dialog::backdrop{background:#0006}
 dialog h2{font-size:22px;margin-bottom:12px}
 dialog label{display:block;margin:10px 0 4px;font-size:13px;color:var(--mute)}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.two[hidden]{display:none}
 .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
 .pri{background:var(--shu);color:#fff;border-color:var(--shu)}
 .del{color:var(--shu);margin-right:auto}
@@ -195,6 +204,7 @@ dialog label{display:block;margin:10px 0 4px;font-size:13px;color:var(--mute)}
 <h2 id="dRecT">記録の編集</h2>
 <label for="rLabel">ラベル</label><select id="rLabel"></select>
 <div class="two" id="rMP"><div><label for="rMode">モード</label><select id="rMode"></select></div><div><label for="rProj">プロジェクト</label><select id="rProj"></select></div></div>
+<div id="rGrpW"><label for="rGrp">まとまり</label><select id="rGrp"></select></div>
 <div class="two"><div><label for="rStart">開始・時刻</label><input type="datetime-local" id="rStart" step="1"></div><div id="rEndW"><label for="rEnd">終了</label><input type="datetime-local" id="rEnd" step="1"></div></div>
 <label for="rMemo">メモ</label><textarea id="rMemo" placeholder="一言日記や作業内容"></textarea>
 <div class="acts"><button type="button" class="del" id="rDel">削除</button><button value="cancel">閉じる</button><button class="pri" id="rSave" value="ok">保存</button></div>
@@ -206,6 +216,7 @@ dialog label{display:block;margin:10px 0 4px;font-size:13px;color:var(--mute)}
 <label for="bFolder">フォルダ</label><input id="bFolder" list="folders" placeholder="毎日/仕事 など"><datalist id="folders"></datalist>
 <label>種類</label><div class="seg" id="bType" style="margin:0"><button type="button" data-t="stamp">タイムスタンプ</button><button type="button" data-t="log">ログ</button></div>
 <div class="two" id="bMP"><div><label for="bMode">既定のモード</label><select id="bMode"></select></div><div><label for="bProj">既定のプロジェクト</label><select id="bProj"></select></div></div>
+<div id="bGrpW"><label for="bGrp">まとまり</label><select id="bGrp"></select><input id="bGrpNew" placeholder="新しいまとまりの名前" aria-label="新しいまとまりの名前" style="margin-top:8px" hidden></div>
 <label>色</label><div class="sw" id="bSw"></div>
 <div class="acts"><button type="button" class="del" id="bDel">削除</button><button value="cancel">閉じる</button><button class="pri" value="ok">保存</button></div>
 </form></dialog>
@@ -253,14 +264,17 @@ function migrate(){S.run=S.run||{};S.tasks=normTasks(S.tasks);
  try{normTasks(JSON.parse(window.Android?.journalGet?.()||'[]')).forEach(t=>{if(!S.tasks.some(x=>x.id===t.id||x.key===t.key))S.tasks.push(t)})}catch(e){}
  S.set={vib:true,fs:16,day:0,...S.set};
  if(!S.modes)S.modes=defModes();if(!S.projects)S.projects=defProjs();
- S.buttons.forEach(b=>{if(!b.type)b.type=S.recs.some(r=>r.b===b.id&&isLog(r))||S.run[b.id]||!S.recs.some(r=>r.b===b.id)?'log':'stamp';if(b.mode==null)b.mode='';if(b.proj==null)b.proj=''});
+ // まとまり。スタンプは b.grp、記録は押したときのまとまりを r.g に持つ（どちらも無ければ「まとまりなし」）
+ S.groups=(Array.isArray(S.groups)?S.groups:[]).filter(g=>g&&g.id).map(g=>({id:String(g.id),name:String(g.name||'（無題）'),color:g.color||COLORS[0],fold:!!g.fold}));
+ S.buttons.forEach(b=>{if(!b.type)b.type=S.recs.some(r=>r.b===b.id&&isLog(r))||S.run[b.id]||!S.recs.some(r=>r.b===b.id)?'log':'stamp';if(b.mode==null)b.mode='';if(b.proj==null)b.proj='';if(b.type!=='stamp'||!S.groups.some(g=>g.id===b.grp))b.grp=''});
  S.recs.forEach(r=>{if(isLog(r)){const b=S.buttons.find(x=>x.id===r.b);if(r.m==null)r.m=b?.mode||'';if(r.p==null)r.p=b?.proj||''}})}
 migrate();
 const save=()=>{try{const j=JSON.stringify(S);localStorage.setItem(K,j);return localStorage.getItem(K)===j}catch(e){return false}};
 const NONE={name:'なし',color:'#9c9384'};
 const modeOf=id=>S.modes.find(x=>x.id===id)||NONE,projOf=id=>S.projects.find(x=>x.id===id)||NONE;
+const grpOf=r=>!isLog(r)&&r.g&&S.groups.find(x=>x.id===r.g)||null;
 const opts=(arr,none='なし')=>`<option value="">${none}</option>`+arr.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
-const tagsOf=r=>isLog(r)&&(r.m||r.p)?`<div class="tags">${r.m?`<span class="tg" style="--c:${modeOf(r.m).color}">${esc(modeOf(r.m).name)}</span>`:''}${r.p?`<span class="tg" style="--c:${projOf(r.p).color}">${esc(projOf(r.p).name)}</span>`:''}</div>`:'';
+const tagsOf=r=>grpOf(r)?`<div class="tags"><span class="tg" style="--c:${grpOf(r).color}">${esc(grpOf(r).name)}</span></div>`:isLog(r)&&(r.m||r.p)?`<div class="tags">${r.m?`<span class="tg" style="--c:${modeOf(r.m).color}">${esc(modeOf(r.m).name)}</span>`:''}${r.p?`<span class="tg" style="--c:${projOf(r.p).color}">${esc(projOf(r.p).name)}</span>`:''}</div>`:'';
 const taskBtn=t=>t&&{id:t.id,name:t.name,folder:SRC[t.src].name,color:SRC[t.src].color,type:'log',mode:'',proj:''};
 const hasRec=t=>S.recs.some(r=>r.b===t.id);
 const btnOf=id=>S.buttons.find(b=>b.id===id)||taskBtn(S.tasks.find(t=>t.id===id))||{name:'（削除済み）',folder:'',color:'#888'};
@@ -270,22 +284,36 @@ const dayStart=t=>{const d=new Date(t-S.set.day*3600e3);d.setHours(0,0,0,0);retu
 const durOf=r=>r.e?r.e-r.s:0;
 
 /* ---------- home ---------- */
+let drawnDay=null;
 function renderButtons(){
+ const t0=drawnDay=dayStart(Date.now()),hit={};
+ S.recs.forEach(r=>{if(r.s>=t0&&r.s<t0+864e5&&!isLog(r)){const h=hit[r.b]=hit[r.b]||{n:0,s:0};h.n++;h.s=Math.max(h.s,r.s)}});
  const one=b=>{const run=S.run[b.id];const mp=b.type==='log'?[b.mode&&modeOf(b.mode).name,b.proj&&projOf(b.proj).name].filter(Boolean).join(' · '):'';
-  return `<button class="rb${run?' run':''}" data-b="${b.id}" style="--c:${b.color}"><small>${esc(b.folder)}</small><b>${esc(b.name)}</b>${run?`<span class="t" data-run="${b.id}"></span>`:`<small>${b.type==='log'?esc(mp||'開始'):'時刻を刻む'}</small>`}</button>`};
- $('stampBtns').innerHTML=S.buttons.filter(b=>b.type==='stamp').map(one).join('')+`<button class="add" data-add="stamp">＋ 追加</button>`;
+  const h=b.type==='stamp'&&hit[b.id],st=h?`✓ ${fTime(h.s).slice(0,5)}${h.n>1?`（${h.n}回）`:''}`:b.grp?'まだ':'時刻を刻む';
+  return `<button class="rb${run?' run':h?' ok':''}" data-b="${b.id}" style="--c:${b.color}"><small>${esc(b.folder)}</small><b>${esc(b.name)}</b>${run?`<span class="t" data-run="${b.id}"></span>`:`<small class="st">${b.type==='log'?esc(mp||'開始'):st}</small>`}</button>`};
+ const inG=id=>S.buttons.filter(b=>b.type==='stamp'&&b.grp===id),add='<button class="add" data-add="stamp">＋ 追加</button>';
+ const head=(id,name,fold,cnt,all)=>`<button class="f${all?' all':''}" data-fold="${id}" aria-expanded="${!fold}"><i aria-hidden="true">${fold?'▸':'▾'}</i><span>${esc(name)}</span><small>${cnt}</small></button>`;
+ const rest=inG('');
+ $('stampBtns').innerHTML=S.groups.map(g=>{const l=inG(g.id),n=l.filter(b=>hit[b.id]).length,all=l.length&&n===l.length;
+  return `<div class="gh">${head(g.id,g.name,g.fold,l.length?`${all?'✓ すべて済 ':'今日 '}${n}/${l.length}`:'',all)}<button data-add="stamp" data-grp="${g.id}" aria-label="${esc(g.name)}にスタンプを追加">＋</button></div>`
+   +(g.fold?'':l.length?`<div class="grid stamp">${l.map(one).join('')}</div>`:'<p class="mute">まだスタンプがありません。「＋」で追加するか、今あるスタンプを長押しして、まとまりを選んでください。</p>')}).join('')
+  +(S.groups.length&&rest.length?`<div class="gh">${head('','まとまりなし',S.set.foldNone,`${rest.length}個`)}</div>`:'')
+  +(S.groups.length&&rest.length&&S.set.foldNone?'':`<div class="grid stamp"${S.groups.length&&!rest.length?' style="margin-top:14px"':''}>${rest.map(one).join('')}${add}</div>`);
  $('logBtns').innerHTML=S.buttons.filter(b=>b.type==='log').map(one).join('')+`<button class="add" data-add="log">＋ 追加</button>`;
  renderTasks();tick()}
 function press(id){vib();const now=Date.now();
  if(S.run[id]){const r=S.recs.find(x=>x.id===S.run[id]);if(r)r.e=now;delete S.run[id];toast(`${btnOf(id).name} 終了 ${fDur(durOf(r||{}))}`)}
  else if(btnOf(id).type==='log'){const bb=btnOf(id);const r={id:uid(),b:id,m:bb.mode||'',p:bb.proj||'',s:now,memo:''};S.recs.push(r);S.run[id]=r.id;toast(`${btnOf(id).name} 開始`)}
- else{const r={id:uid(),b:id,s:now,memo:''};S.recs.push(r);toast(`${btnOf(id).name} ${fTime(now)}`);lastStamp=r.id}
+ else{const r={id:uid(),b:id,s:now,memo:''},g=btnOf(id).grp;if(g)r.g=g;S.recs.push(r);toast(`${btnOf(id).name} ${fTime(now)}`);lastStamp=r.id}
  save();renderButtons();renderToday()}
 let lastStamp=null,pressT=null,longFired=false;
 $('buttons').addEventListener('pointerdown',e=>{const el=e.target.closest('[data-b]');if(!el)return;longFired=false;pressT=setTimeout(()=>{longFired=true;openBtn(el.dataset.b)},600)});
 ['pointerup','pointerleave','pointercancel'].forEach(x=>$('buttons').addEventListener(x,()=>clearTimeout(pressT)));
-$('buttons').addEventListener('click',e=>{const ad=e.target.closest('[data-add]');if(ad)return openBtn(null,ad.dataset.add);const el=e.target.closest('[data-b]');if(!el||longFired)return;press(el.dataset.b)});
+$('buttons').addEventListener('click',e=>{const fo=e.target.closest('[data-fold]');
+ if(fo){const id=fo.dataset.fold,g=S.groups.find(x=>x.id===id);if(g)g.fold=!g.fold;else S.set.foldNone=!S.set.foldNone;save();renderButtons();return document.querySelector(`[data-fold="${id}"]`)?.focus({preventScroll:true})}
+ const ad=e.target.closest('[data-add]');if(ad)return openBtn(null,ad.dataset.add,ad.dataset.grp);const el=e.target.closest('[data-b]');if(!el||longFired)return;press(el.dataset.b)});
 $('buttons').addEventListener('contextmenu',e=>e.preventDefault());
+$('grpEdit').onclick=()=>{show('set');$('grpBox').scrollIntoView()};
 
 
 const recHTML=r=>{const b=btnOf(r.b);const running=r.e===undefined||r.e===null&&Object.values(S.run).includes(r.id);
@@ -297,7 +325,9 @@ function renderToday(){const t0=dayStart(Date.now()),lg=view==='log';const l=S.r
  $('todayH').textContent=lg?`今日のログ（合計 ${fHM(tot)}）`:`今日のタイムスタンプ（${l.length}件）`;
  $('today').innerHTML=l.length?l.map(recHTML).join(''):'<p class="mute">まだ記録がありません。上のボタンをタップしてください。</p>'}
 function tick(){const now=new Date();$('clock').textContent=`${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
- document.querySelectorAll('[data-run]').forEach(el=>{const r=S.recs.find(x=>x.id===S.run[el.dataset.run]);if(r)el.textContent=fDur(Date.now()-r.s)})}
+ document.querySelectorAll('[data-run]').forEach(el=>{const r=S.recs.find(x=>x.id===S.run[el.dataset.run]);if(r)el.textContent=fDur(Date.now()-r.s)});
+ // 開いたまま日付（一日の区切り）をまたいだら、「今日押した」の表示を付け直す
+ if(drawnDay!==null&&drawnDay!==dayStart(Date.now())&&(view==='stamp'||view==='log'))renderAll()}
 setInterval(tick,1000);
 
 /* ---------- 取り込んだ作業 ---------- */
@@ -422,13 +452,14 @@ const taskOpts=r=>{const l=S.tasks.filter(t=>t.id===r.b||isLog(r)&&(!t.done&&!t.
  +(S.buttons.some(b=>b.id===r.b)||l.some(t=>t.id===r.b)?'':`<option value="${esc(r.b)}">（削除済み）</option>`)};
 function openRec(id){const r=S.recs.find(x=>x.id===id);if(!r)return;editId=id;
  $('rLabel').innerHTML=S.buttons.map(b=>`<option value="${b.id}">${esc(b.folder?b.folder+' / ':'')}${esc(b.name)}</option>`).join('')+taskOpts(r);$('rLabel').value=r.b;
- $('rMode').innerHTML=opts(S.modes);$('rProj').innerHTML=opts(S.projects);$('rMP').hidden=!isLog(r);$('rMode').value=r.m||'';$('rProj').value=r.p||'';
+ $('rMode').innerHTML=opts(S.modes);$('rProj').innerHTML=opts(S.projects);$('rMP').hidden=!isLog(r);$('rGrpW').hidden=isLog(r)||!S.groups.length;$('rGrp').innerHTML=opts(S.groups,'まとまりなし');$('rGrp').value=grpOf(r)?.id||'';$('rMode').value=r.m||'';$('rProj').value=r.p||'';
  $('rStart').value=toLocal(r.s);const sp=r.e!=null;$('rEndW').hidden=!sp;$('rEnd').value=sp?toLocal(r.e):'';$('rMemo').value=r.memo||'';$('dRec').showModal()}
 document.addEventListener('click',e=>{const el=e.target.closest('[data-r]');if(el)openRec(el.dataset.r)});
+$('rLabel').onchange=()=>$('rGrp').value=btnOf($('rLabel').value).grp||'';
 $('fRec').addEventListener('submit',e=>{if(e.submitter?.value!=='ok')return;const r=S.recs.find(x=>x.id===editId);if(!r)return;
  r.b=$('rLabel').value;const s=new Date($('rStart').value).getTime();if(!isNaN(s))r.s=s;
  if(r.e!=null){const en=new Date($('rEnd').value).getTime();if(!isNaN(en))r.e=Math.max(en,r.s)}
- if(isLog(r)){r.m=$('rMode').value;r.p=$('rProj').value}
+ if(isLog(r)){r.m=$('rMode').value;r.p=$('rProj').value}else if($('rGrp').value)r.g=$('rGrp').value;else delete r.g;
  r.memo=$('rMemo').value.trim();save();renderAll();toast('保存しました')});
 $('rDel').onclick=()=>{if(!$('rDel').dataset.c){$('rDel').dataset.c=1;$('rDel').textContent='もう一度で削除';return}
  delete $('rDel').dataset.c;$('rDel').textContent='削除';
@@ -437,19 +468,24 @@ $('dRec').addEventListener('close',()=>{delete $('rDel').dataset.c;$('rDel').tex
 
 /* ---------- button dialog ---------- */
 let editB=null,pickC=COLORS[0],pickT='log';
-const drawType=()=>{document.querySelectorAll('#bType [data-t]').forEach(x=>x.classList.toggle('on',x.dataset.t===pickT));$('bMP').hidden=pickT!=='log'};
+const drawType=()=>{document.querySelectorAll('#bType [data-t]').forEach(x=>x.classList.toggle('on',x.dataset.t===pickT));$('bMP').hidden=pickT!=='log';$('bGrpW').hidden=pickT!=='stamp'};
+$('bGrp').onchange=()=>{$('bGrpNew').hidden=$('bGrp').value!=='+';if(!$('bGrpNew').hidden)$('bGrpNew').focus()};
 $('bType').addEventListener('click',e=>{const t=e.target.closest('[data-t]');if(t){pickT=t.dataset.t;drawType()}});
-function openBtn(id,type){editB=id;const b=id?S.buttons.find(x=>x.id===id):{name:'',folder:'',color:COLORS[S.buttons.length%COLORS.length],type:type||'log',mode:'',proj:''};
+function openBtn(id,type,grp){editB=id;const b=id?S.buttons.find(x=>x.id===id):{name:'',folder:'',color:COLORS[S.buttons.length%COLORS.length],type:type||'log',mode:'',proj:'',grp:grp||''};
  $('bName').value=b.name;$('bFolder').value=b.folder;pickC=b.color;pickT=b.type||'log';$('bDel').hidden=!id;
- $('bMode').innerHTML=opts(S.modes);$('bProj').innerHTML=opts(S.projects);$('bMode').value=b.mode||'';$('bProj').value=b.proj||'';drawType();
+ $('bMode').innerHTML=opts(S.modes);$('bProj').innerHTML=opts(S.projects);$('bMode').value=b.mode||'';$('bProj').value=b.proj||'';
+ $('bGrp').innerHTML=opts(S.groups,'まとまりなし')+'<option value="+">＋ 新しいまとまりを作る</option>';$('bGrp').value=b.grp||'';$('bGrpNew').value='';$('bGrpNew').hidden=true;drawType();
  $('folders').innerHTML=[...new Set(S.buttons.map(x=>x.folder).filter(Boolean))].map(f=>`<option value="${esc(f)}">`).join('');
  drawSw();$('dBtn').showModal()}
 function drawSw(){$('bSw').innerHTML=COLORS.map(c=>`<button type="button" style="--c:${c}" data-c="${c}" class="${c===pickC?'on':''}" aria-label="色 ${c}"></button>`).join('')}
 $('bSw').addEventListener('click',e=>{const c=e.target.closest('[data-c]');if(c){pickC=c.dataset.c;drawSw()}});
 $('fBtn').addEventListener('submit',e=>{if(e.submitter?.value!=='ok')return;const name=$('bName').value.trim();if(!name)return;
- const v={name,folder:$('bFolder').value.trim(),color:pickC,type:pickT,mode:pickT==='log'?$('bMode').value:'',proj:pickT==='log'?$('bProj').value:''};
- if(editB){if(S.run[editB]&&pickT==='stamp'){toast('計測中はログから変更できません');return}Object.assign(S.buttons.find(x=>x.id===editB),v)}
- else S.buttons.push({id:uid(),...v});save();renderAll()});
+ const v={name,folder:$('bFolder').value.trim(),color:pickC,type:pickT,mode:pickT==='log'?$('bMode').value:'',proj:pickT==='log'?$('bProj').value:'',grp:''};
+ if(editB){if(S.run[editB]&&pickT==='stamp'){toast('計測中はログから変更できません');return}v.grp=pickGrp();Object.assign(S.buttons.find(x=>x.id===editB),v)}
+ else{v.grp=pickGrp();S.buttons.push({id:uid(),...v})}save();renderAll()});
+const newGrp=name=>{const g={id:uid(),name,color:COLORS[S.groups.length%COLORS.length],fold:false};S.groups.push(g);return g};
+function pickGrp(){if(pickT!=='stamp')return'';const v=$('bGrp').value;if(v!=='+')return v;
+ const n=$('bGrpNew').value.trim();return n?(S.groups.find(g=>g.name===n)||newGrp(n)).id:''}
 $('bDel').onclick=()=>{if(!$('bDel').dataset.c){$('bDel').dataset.c=1;$('bDel').textContent='もう一度で削除（記録は残ります）';return}
  S.buttons=S.buttons.filter(x=>x.id!==editB);delete S.run[editB];save();$('dBtn').close();renderAll()};
 $('dBtn').addEventListener('close',()=>{delete $('bDel').dataset.c;$('bDel').textContent='削除'});
@@ -493,36 +529,39 @@ function renderFilters(){const lab=[...S.buttons,...S.tasks.filter(hasRec).map(t
  $('fLabel').innerHTML='<option value="">L 全て</option>'+bs.map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('');$('fLabel').value=bs.some(b=>b.id===lv)?lv:'';
  const mv=$('fMode').value,pv=$('fProj').value;
  $('fMode').innerHTML='<option value="">M 全て</option>'+S.modes.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');$('fMode').value=S.modes.some(x=>x.id===mv)?mv:'';
- $('fProj').innerHTML='<option value="">P 全て</option>'+S.projects.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');$('fProj').value=S.projects.some(x=>x.id===pv)?pv:''}
+ $('fProj').innerHTML='<option value="">P 全て</option>'+S.projects.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');$('fProj').value=S.projects.some(x=>x.id===pv)?pv:'';
+ const gv=$('fGrp').value;$('fGrp').hidden=!S.groups.length;$('fGrp').innerHTML=opts(S.groups,'まとまり 全て');$('fGrp').value=S.groups.some(x=>x.id===gv)?gv:''}
 function renderSearch(){renderFilters();const f=$('fFolder').value,lb=$('fLabel').value,q=$('q').value.trim();
- const fm=$('fMode').value,fp=$('fProj').value;
- let l=S.recs.filter(r=>(!lb||r.b===lb)&&(!f||btnOf(r.b).folder===f)&&(!fm||r.m===fm)&&(!fp||r.p===fp));
+ const fm=$('fMode').value,fp=$('fProj').value,fg=$('fGrp').value;
+ let l=S.recs.filter(r=>(!lb||r.b===lb)&&(!f||btnOf(r.b).folder===f)&&(!fm||r.m===fm)&&(!fp||r.p===fp)&&(!fg||grpOf(r)?.id===fg));
  if(q==='_')l=l.filter(r=>r.memo);else if(q)l=l.filter(r=>(r.memo||'').includes(q)||btnOf(r.b).name.includes(q));
  l.sort((a,b)=>b.s-a.s);$('sCount').textContent=`${l.length}件`;$('sList').innerHTML=l.slice(0,300).map(recHTML).join('')+(l.length>300?'<p class="mute">先頭300件を表示</p>':'')}
-['fFolder','fLabel','fMode','fProj'].forEach(i=>$(i).onchange=renderSearch);$('q').oninput=renderSearch;
+['fFolder','fLabel','fMode','fProj','fGrp'].forEach(i=>$(i).onchange=renderSearch);$('q').oninput=renderSearch;
 
 /* ---------- settings ---------- */
 $('sDay').innerHTML=Array.from({length:12},(_,i)=>`<option value="${i}">${i}時</option>`).join('');
 function renderSet(){$('sVib').checked=S.set.vib;$('sDay').value=S.set.day;renderTags();drawTok();
- $('sBtns').innerHTML=S.buttons.map((b,i)=>`<div class="bl" style="--c:${b.color}"><i></i><span>${esc(b.name)} <span class="mute">${b.type==='log'?'ログ':'タイムスタンプ'}${b.folder?' · '+esc(b.folder):''}</span></span><button data-up="${i}" aria-label="上へ">↑</button><button data-eb="${b.id}">編集</button></div>`).join('')}
+ $('sBtns').innerHTML=S.buttons.map((b,i)=>`<div class="bl" style="--c:${b.color}"><i></i><span>${esc(b.name)} <span class="mute">${b.type==='log'?'ログ':'タイムスタンプ'}${b.folder?' · '+esc(b.folder):''}${b.grp?` · <span data-gn="${b.grp}">${esc(S.groups.find(g=>g.id===b.grp)?.name)}</span>`:''}</span></span><button data-up="${i}" aria-label="上へ">↑</button><button data-eb="${b.id}">編集</button></div>`).join('')}
 $('sBtns').addEventListener('click',e=>{const u=e.target.closest('[data-up]'),ed=e.target.closest('[data-eb]');
  if(u){const i=+u.dataset.up;if(i>0){[S.buttons[i-1],S.buttons[i]]=[S.buttons[i],S.buttons[i-1]];save();renderAll()}}if(ed)openBtn(ed.dataset.eb)});
-const tagList=(key,el)=>{$(el).innerHTML=S[key].map(x=>`<div class="bl" style="--c:${x.color}"><i></i><input value="${esc(x.name)}" data-rn="${key}:${x.id}" aria-label="名前"><button data-rm="${key}:${x.id}">削除</button></div>`).join('')||'<p class="mute">まだありません</p>'};
-const renderTags=()=>{tagList('modes','sModes');tagList('projects','sProjs')};
-document.addEventListener('change',e=>{const t=e.target.closest('[data-rn]');if(!t)return;const [k,id]=t.dataset.rn.split(':');const x=S[k].find(y=>y.id===id);if(x&&t.value.trim()){x.name=t.value.trim();save();toast('変更しました')}});
+const tagList=(key,el)=>{$(el).innerHTML=S[key].map(x=>`<div class="bl" style="--c:${x.color}"><i></i><input value="${esc(x.name)}" data-rn="${key}:${x.id}" aria-label="名前">${key==='groups'?`<button data-gup="${x.id}" aria-label="${esc(x.name)}を上へ">↑</button>`:''}<button data-rm="${key}:${x.id}">削除</button></div>`).join('')||'<p class="mute">まだありません</p>'};
+const renderTags=()=>{tagList('modes','sModes');tagList('projects','sProjs');tagList('groups','sGrps')};
+$('sGrps').addEventListener('click',e=>{const u=e.target.closest('[data-gup]');if(!u)return;const i=S.groups.findIndex(g=>g.id===u.dataset.gup);if(i>0){[S.groups[i-1],S.groups[i]]=[S.groups[i],S.groups[i-1]];save();renderTags()}});
+document.addEventListener('change',e=>{const t=e.target.closest('[data-rn]');if(!t)return;const [k,id]=t.dataset.rn.split(':');const x=S[k].find(y=>y.id===id);if(x&&t.value.trim()){x.name=t.value.trim();save();document.querySelectorAll('[data-gn]').forEach(el=>{if(el.dataset.gn===id)el.textContent=x.name});toast('変更しました')}});
 document.addEventListener('click',e=>{const t=e.target.closest('[data-rm]');if(!t)return;
  if(!t.dataset.c){t.dataset.c=1;t.textContent='もう一度で削除';return}
- const [k,id]=t.dataset.rm.split(':');S[k]=S[k].filter(y=>y.id!==id);const f=k==='modes'?['m','mode']:['p','proj'];
- S.recs.forEach(r=>{if(r[f[0]]===id)r[f[0]]=''});S.buttons.forEach(b=>{if(b[f[1]]===id)b[f[1]]=''});save();renderTags()});
+ const [k,id]=t.dataset.rm.split(':');S[k]=S[k].filter(y=>y.id!==id);const f={modes:['m','mode'],projects:['p','proj'],groups:['g','grp']}[k];
+ S.recs.forEach(r=>{if(r[f[0]]===id)r[f[0]]=''});S.buttons.forEach(b=>{if(b[f[1]]===id)b[f[1]]=''});save();renderSet()});
 const addTag=(k,inp)=>{const n=$(inp).value.trim();if(!n)return;S[k].push({id:uid(),name:n,color:COLORS[S[k].length%COLORS.length]});$(inp).value='';save();renderTags()};
+$('addGrp').onclick=()=>{const n=$('newGrp').value.trim();if(!n)return;if(S.groups.some(g=>g.name===n))return toast('同じ名前のまとまりがあります');newGrp(n);$('newGrp').value='';save();renderTags()};
 $('addMode').onclick=()=>addTag('modes','newMode');$('addProj').onclick=()=>addTag('projects','newProj');
 $('sAdd').onclick=()=>openBtn(null,'log');
 $('sVib').onchange=()=>{S.set.vib=$('sVib').checked;save()};
 $('sDay').onchange=()=>{S.set.day=+$('sDay').value;save();renderAll()};
 const applyFs=()=>document.documentElement.style.setProperty('--fs',S.set.fs+'px');
 $('fsM').onclick=()=>{S.set.fs=Math.max(13,S.set.fs-1);applyFs();save()};$('fsP').onclick=()=>{S.set.fs=Math.min(22,S.set.fs+1);applyFs();save()};
-const csv=()=>{const q=s=>`"${String(s??'').replace(/"/g,'""')}"`;return ['日付,開始,終了,所要(分),種類,フォルダ,ラベル,モード,プロジェクト,メモ',...[...S.recs].sort((a,b)=>a.s-b.s).map(r=>{const b=btnOf(r.b);
- return [fDate(r.s),fTime(r.s),r.e!=null?fTime(r.e):'',r.e!=null?Math.round(durOf(r)/60000):'',isLog(r)?'ログ':'タイムスタンプ',q(b.folder),q(b.name),q(r.m?modeOf(r.m).name:''),q(r.p?projOf(r.p).name:''),q(r.memo)].join(',')})].join('\n')};
+const csv=()=>{const q=s=>`"${String(s??'').replace(/"/g,'""')}"`;return ['日付,開始,終了,所要(分),種類,フォルダ,ラベル,モード,プロジェクト,メモ,まとまり',...[...S.recs].sort((a,b)=>a.s-b.s).map(r=>{const b=btnOf(r.b);
+ return [fDate(r.s),fTime(r.s),r.e!=null?fTime(r.e):'',r.e!=null?Math.round(durOf(r)/60000):'',isLog(r)?'ログ':'タイムスタンプ',q(b.folder),q(b.name),q(r.m?modeOf(r.m).name:''),q(r.p?projOf(r.p).name:''),q(r.memo),q(grpOf(r)?.name)].join(',')})].join('\n')};
 const copy=async(txt,m)=>{if(window.Android){Android.copy(txt);toast(m);return}try{await navigator.clipboard.writeText(txt);toast(m)}catch(e){toast('コピーできませんでした')}};
 let DLs=null;window.claude?.use?.('downloads').then(d=>DLs=d).catch(()=>{});
 window.kokuchoSaved=ok=>toast(ok?'保存しました':'保存を取り消しました');
@@ -536,12 +575,12 @@ $('jsCopy').onclick=()=>copy(JSON.stringify(S),'バックアップをコピー�
 $('jsDl').onclick=()=>dl(JSON.stringify(S),`kokucho_backup_${stamp()}.json`,'application/json');
 /* ID と色は画面の HTML にそのまま入るので、タグを仕込める文字があるファイルは読まない */
 const checkBackup=d=>{if(!Array.isArray(d.buttons)||!Array.isArray(d.recs))throw 0;
- [d.buttons,d.recs,d.modes||[],d.projects||[]].forEach(a=>a.forEach(x=>{if(/[<>"'&]/.test(x.id+' '+(x.color||'')))throw 0}))};
+ [d.buttons,d.recs,d.modes||[],d.projects||[],d.groups||[]].forEach(a=>a.forEach(x=>{if(/[<>"'&]/.test(x.id+' '+(x.color||'')))throw 0}))};
 $('jsIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse((await f.text()).replace(/^\ufeff/,''));checkBackup(d);if(busy){toast('取り込みが終わってから読み込んでください');e.target.value='';return}
  const old=S;try{S=d;migrate()}catch(x){S=old;throw x}if(!save()){S=old;save();toast('保存できないので、読み込みをやめました');e.target.value='';return}
  applyFs();renderAll();toast('読み込みました')}catch(err){toast('読み込めないファイルです')}e.target.value=''};
 $('mdCopy').onclick=()=>{const t0=dayStart(Date.now());const l=S.recs.filter(r=>r.s>=t0).sort((a,b)=>a.s-b.s);
- copy(`## 刻帖 ${fDate(t0)}\n`+l.map(r=>{const b=btnOf(r.b);return `- ${fTime(r.s).slice(0,5)}${r.e!=null?'–'+fTime(r.e).slice(0,5)+` (${fHM(durOf(r))})`:''} ${b.name}${isLog(r)&&(r.m||r.p)?' ['+[r.m&&modeOf(r.m).name,r.p&&projOf(r.p).name].filter(Boolean).join('/')+']':''}${r.memo?' — '+r.memo:''}`}).join('\n'),'Markdownをコピーしました')};
+ copy(`## 刻帖 ${fDate(t0)}\n`+l.map(r=>{const b=btnOf(r.b);return `- ${fTime(r.s).slice(0,5)}${r.e!=null?'–'+fTime(r.e).slice(0,5)+` (${fHM(durOf(r))})`:''} ${b.name}${isLog(r)&&(r.m||r.p)?' ['+[r.m&&modeOf(r.m).name,r.p&&projOf(r.p).name].filter(Boolean).join('/')+']':grpOf(r)?` [${grpOf(r).name}]`:''}${r.memo?' — '+r.memo:''}`}).join('\n'),'Markdownをコピーしました')};
 
 /* ---------- nav ---------- */
 let view=['stamp','log'].includes(S.set.tab)?S.set.tab:'stamp';
