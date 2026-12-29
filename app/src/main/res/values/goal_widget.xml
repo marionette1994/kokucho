@@ -1,0 +1,47 @@
+<resources>
+  <color name="goal_bg">#fbf8f1</color>
+  <color name="goal_ink">#1c1a17</color>
+  <color name="goal_mute">#6b6458</color>
+  <color name="goal_line">#ddd4c3</color>
+  <!-- 系譜の印。chip は地の色、on は上の字の色 -->
+  <color name="goal_akane">#b7282e</color>
+  <color name="goal_hanada">#1f6f94</color>
+  <color name="goal_yamabuki">#f8b500</color>
+  <color name="goal_on">#ffffff</color>
+  <color name="goal_on_yamabuki">#1c1a17</color>
+  <style name="GoalTitle">
+    <item name="android:layout_width">match_parent</item>
+    <item name="android:layout_height">wrap_content</item>
+    <item name="android:includeFontPadding">false</item>
+    <item name="android:textColor">@color/goal_mute</item>
+    <item name="android:textSize">12sp</item>
+    <item name="android:textStyle">bold</item>
+    <item name="android:maxLines">1</item>
+    <item name="android:ellipsize">end</item>
+  </style>
+  <style name="GoalRow">
+    <item name="android:layout_width">match_parent</item>
+    <item name="android:layout_height">wrap_content</item>
+    <item name="android:layout_marginTop">4dp</item>
+    <item name="android:orientation">horizontal</item>
+  </style>
+  <style name="GoalChip">
+    <item name="android:layout_width">36dp</item>
+    <item name="android:layout_height">18dp</item>
+    <item name="android:gravity">center</item>
+    <item name="android:includeFontPadding">false</item>
+    <item name="android:textColor">@color/goal_on</item>
+    <item name="android:textSize">12dp</item>
+    <item name="android:textStyle">bold</item>
+  </style>
+  <style name="GoalText">
+    <item name="android:layout_width">0dp</item>
+    <item name="android:layout_height">wrap_content</item>
+    <item name="android:layout_weight">1</item>
+    <item name="android:layout_marginStart">8dp</item>
+    <item name="android:includeFontPadding">false</item>
+    <item name="android:textColor">@color/goal_ink</item>
+    <item name="android:textSize">15sp</item>
+    <item name="android:ellipsize">end</item>
+  </style>
+</resources>

@@ -2,4 +2,5 @@
 <!-- Android 11 以前: 同上 -->
 <full-backup-content>
   <exclude domain="sharedpref" path="kokucho_tokens.xml"/>
+  <exclude domain="sharedpref" path="kokucho_goals.xml"/>
 </full-backup-content>

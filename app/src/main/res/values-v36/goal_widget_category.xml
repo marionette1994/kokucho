@@ -1,0 +1,2 @@
+<!-- Android 16 以降: home_screen(1) に not_keyguard(8) を足し、ロック画面に出さないと示す。compileSdk 34 では名前で書けないので数で書く -->
+<resources><integer name="goal_widget_category">9</integer></resources>

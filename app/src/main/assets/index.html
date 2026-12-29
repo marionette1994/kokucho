@@ -28,11 +28,12 @@ header{display:flex;align-items:center;justify-content:space-between;padding:18p
 header h1{font-size:34px;display:flex;align-items:center;gap:10px}
 .seal{display:inline-grid;place-items:center;width:34px;height:34px;border:2px solid var(--shu);color:var(--shu);border-radius:6px;font-size:18px;transform:rotate(-6deg)}
 #clock{font-variant-numeric:tabular-nums;font-size:22px;font-weight:700}
+#goGoal{color:var(--mute);font-weight:700;margin-left:auto;margin-right:12px}#goGoal.on{color:var(--shu);border-color:var(--shu)}
 .mode{display:grid;grid-template-columns:1fr 1fr;background:var(--line);border-radius:999px;padding:4px;margin:6px 0 14px}
 .mode button{border:0;border-radius:999px;background:transparent;font-weight:700}
 .mode button.on{background:var(--ink);color:var(--bg)}
 </style>
-<header><h1><span class="seal">刻</span>刻帖</h1><div id="clock"></div></header>
+<header><h1><span class="seal">刻</span>刻帖</h1><button id="goGoal">目標</button><div id="clock"></div></header>
 
 <main>
 <section id="v-home">
@@ -76,6 +77,20 @@ summary{cursor:pointer;color:var(--mute);font-size:13px;padding:6px 0}
 <div id="tasks"></div></div>
 </div>
 <div class="recent"><h2 id="todayH">今日の記録</h2><div id="today"></div></div>
+</section>
+
+<section id="v-goals" hidden>
+<style>
+.gl{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.gl:last-child{border:0}.gl span{white-space:pre-wrap}
+.gl b{flex:none;width:44px;text-align:center;border-radius:6px;font-size:14px;line-height:1.7;background:var(--c);color:var(--o)}
+#gErr{color:var(--shu);font-size:14px}
+</style>
+<h2 class="sec">目標<span class="mute" id="gAt"></span></h2>
+<p id="gErr" role="status" hidden></p>
+<div class="btns"><button id="gLoad">更新</button></div>
+<div id="gBody"></div>
+<p class="mute">Obsidian の目標の写し（life_note の ISSUE）を読むだけです。直すときは Obsidian で直します。</p>
 </section>
 
 <section id="v-cal" hidden>
@@ -327,7 +342,8 @@ function renderToday(){const t0=dayStart(Date.now()),lg=view==='log';const l=S.r
 function tick(){const now=new Date();$('clock').textContent=`${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
  document.querySelectorAll('[data-run]').forEach(el=>{const r=S.recs.find(x=>x.id===S.run[el.dataset.run]);if(r)el.textContent=fDur(Date.now()-r.s)});
  // 開いたまま日付（一日の区切り）をまたいだら、「今日押した」の表示を付け直す
- if(drawnDay!==null&&drawnDay!==dayStart(Date.now())&&(view==='stamp'||view==='log'))renderAll()}
+ if(drawnDay!==null&&drawnDay!==dayStart(Date.now())&&(view==='stamp'||view==='log'))renderAll();
+ if(view==='goals'&&gDay!==ymd(now))renderGoals()}
 setInterval(tick,1000);
 
 /* ---------- 取り込んだ作業 ---------- */
@@ -421,7 +437,7 @@ async function importTodoist(token){
 
 async function importIssues(token){
  const n=new Date(),now=n.getFullYear()*100+n.getMonth()+1;
- const l=(await issuesAll(token)).filter(i=>i&&Number.isInteger(i.number)&&!i.pull_request&&!(i.labels||[]).some(x=>(x?.name??x)==='親タスク')&&(msYM(i.milestone)??Infinity)<=now);
+ const l=(await issuesAll(token)).filter(i=>i&&Number.isInteger(i.number)&&!i.pull_request&&!isGoalIssue(i)&&!(i.labels||[]).some(x=>(x?.name??x)==='親タスク')&&(msYM(i.milestone)??Infinity)<=now);
  const before=JSON.parse(JSON.stringify(S.tasks)),keys=new Set();let added=0;
  for(const i of l){const key=`gh:${GH_REPO}#${i.number}`,v={name:`#${i.number} ${oneLine(i.title)||'（無題）'}`,ms:oneLine(i.milestone.title)};
   if(keys.has(key))continue;keys.add(key);const ex=S.tasks.find(t=>t.key===key);
@@ -432,6 +448,54 @@ async function importIssues(token){
  if(!save()){S.tasks=before;throw fail('刻帖に保存できなかったので、更新をやめました')}
  drawTasks();
  return{msg:`ISSUE を更新しました（対象 ${keys.size}件${added?`、新しく ${added}件`:''}${gone?`、対象から外れた ${gone}件`:''}）。`}}
+
+/* ---------- 目標 ----------
+   life_note の、印つきの ISSUE 1 件を読むだけ。控えはネイティブ側の専用の場所に置き、ウィジェットもそこを読む。
+   localStorage と S には入れない（自動バックアップとバックアップ JSON に入ってしまうため） */
+const LINE=[['茜','light-dark(#b7282e,#f0877f)','light-dark(#fff,#1c1a17)'],['縹','light-dark(#1f6f94,#7fc0e3)','light-dark(#fff,#1c1a17)'],['山吹','#f8b500','#1c1a17']];
+const some=o=>!!o&&Object.keys(o).length>0;
+function parseGoals(body){const g={life:{},years:{},months:{}};let cur=null,last='';
+ for(const raw of String(body??'').replace(/<!--[\s\S]*?-->/g,'').split(/\r\n?|\n/)){
+  const h=raw.match(/^#{1,6}\s+(.*)$/);
+  if(h){const t=h[1].normalize('NFKC').trim();let m;cur=null;last='';
+   if(t.startsWith('生涯の目標'))cur=g.life;
+   else if(m=t.match(/^年の目標\s*(\d{4})(?!\d)/))cur=g.years[m[1]]??={};
+   else if((m=t.match(/^月の目標\s*(\d{4})\s*[-\/年]\s*(\d{1,2})(?!\d)/))&&+m[2]>=1&&+m[2]<=12)cur=g.months[`${m[1]}-${pad(+m[2])}`]??={};
+   continue}
+  if(!cur)continue;
+  const i=raw.match(/^\s*[-*+]\s+\**(茜|縹|山吹)\**\s*[:：]\**\s*(.*)$/);
+  if(i){last=i[1];const v=i[2].trim();if(v)cur[last]=cur[last]?`${cur[last]}\n${v}`:v}
+  else if(last&&/^\s+\S/.test(raw))cur[last]=cur[last]?`${cur[last]}\n${raw.trim()}`:raw.trim();
+  else if(raw.trim())last=''}
+ for(const k of['years','months'])for(const x in g[k])if(!some(g[k][x]))delete g[k][x];
+ return g}
+const hasGoals=g=>some(g.life)||some(g.years)||some(g.months);
+/* 印の文字列に触れているだけの ISSUE は数えない。印が単独の行にあるか、目標として読めるものだけ */
+const isGoalIssue=i=>!i?.pull_request&&/<!--\s*kokucho-goals:v1\s*-->/.test(i?.body||'')&&(/^\s*<!--\s*kokucho-goals:v1\s*-->\s*$/m.test(i.body)||hasGoals(parseGoals(i.body)));
+let G={};try{G=JSON.parse(window.Android?.goalsGet?.()||'{}')||{}}catch(e){}
+const setG=g=>{const ok=!window.Android?.goalsSet||Android.goalsSet(JSON.stringify(g))===true;if(ok)G=g;return ok};
+let gBusy=false,gTry=0,gDay='';
+async function loadGoals(){if(gBusy)return;gBusy=true;gTry=Date.now();drawGoals();
+ try{const t=tok.get('github');if(!t)throw fail('GitHub のトークンが未入力です。「設定」の「取り込みのトークン」で入力してください');
+  const l=(await issuesAll(t)).filter(isGoalIssue).map(i=>parseGoals(i.body)),ok=l.filter(hasGoals);
+  if(!l.length)throw fail('life_note に、開いている目標の ISSUE が見つかりません');
+  if(!ok.length)throw fail('目標の ISSUE はありますが、中の見出しと行を読み取れません');
+  if(ok.length>1)throw fail(`目標の ISSUE が ${ok.length}件あります。1 件だけを開いた状態にしてください`);
+  if(!setG({v:1,at:Date.now(),...ok[0]}))throw fail('この端末に保存できませんでした');
+ }catch(e){const g={...G,err:e.mine?e.message:'読み込みに失敗しました'};if(!setG(g))G=g}
+ finally{gBusy=false;drawGoals()}}
+/* 開いたときに 1 日 1 回。読めなかった日は次に開いたときにまた試すが、通信は 10 分あける */
+function autoGoals(){const now=new Date();if(G.at&&ymd(new Date(G.at))===ymd(now)||tok.get('github')&&Math.abs(now-gTry)<6e5)return;loadGoals()}
+function drawGoals(){if(view==='goals')renderGoals()}
+function renderGoals(){const n=new Date(),y=n.getFullYear(),m=n.getMonth()+1;gDay=ymd(n);
+ $('gAt').textContent=G.at?`最後に読み込んだ日時 ${fDate(G.at)} ${fTime(G.at).slice(0,5)}`:'まだ読み込んでいません';
+ $('gLoad').disabled=gBusy;$('gLoad').textContent=gBusy?'読み込んでいます…':'更新';
+ $('gErr').hidden=gBusy||!G.err;$('gErr').textContent=G.err?`${G.err}。${G.at?'前に読めた内容を出しています。':''}`:'';
+ const box=(t,o,none)=>`<div class="box"><h2>${t}</h2>${some(o)?LINE.filter(([k])=>o[k]).map(([k,c,on])=>`<div class="gl"><b style="--c:${c};--o:${on}">${k}</b><span>${esc(o[k])}</span></div>`).join(''):`<p class="mute">${none}</p>`}</div>`;
+ const yr=G.years?.[y];
+ $('gBody').innerHTML=G.at?box('生涯の目標',G.life,'まだありません。')+box(`年の目標　${y}年`,yr,'今年の分はまだありません。')
+  +box(`今月の目標　${y}年${m}月`,G.months?.[`${y}-${pad(m)}`],`今月の分はまだありません。${some(yr)?'ウィジェットには年の目標を出しています。':''}`):''}
+$('gLoad').onclick=loadGoals;$('goGoal').onclick=()=>show('goals');
 
 let busy=false;
 const drawTasks=()=>{if(view==='log'){renderButtons();renderToday()}};
@@ -584,15 +648,18 @@ $('mdCopy').onclick=()=>{const t0=dayStart(Date.now());const l=S.recs.filter(r=>
 
 /* ---------- nav ---------- */
 let view=['stamp','log'].includes(S.set.tab)?S.set.tab:'stamp';
-function show(v){view=v;if(v==='stamp'||v==='log'){S.set.tab=v;save()}document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
- const sec=v==='stamp'||v==='log'?'home':v;['home','cal','graph','search','set'].forEach(k=>$('v-'+k).hidden=k!==sec);
+function show(v){view=v;if(v==='stamp'||v==='log'){S.set.tab=v;save()}document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$('goGoal').classList.toggle('on',v==='goals');
+ const sec=v==='stamp'||v==='log'?'home':v;['home','goals','cal','graph','search','set'].forEach(k=>$('v-'+k).hidden=k!==sec);
  $('pStamp').hidden=v!=='stamp';$('pLog').hidden=v!=='log';renderView();scrollTo(0,0)}
 $('nav').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)show(b.dataset.v)});
-function renderView(){const home=()=>{renderButtons();renderToday()};({stamp:home,log:home,cal:renderCal,graph:renderGraph,search:renderSearch,set:renderSet})[view]()}
+function renderView(){const home=()=>{renderButtons();renderToday()};({stamp:home,log:home,goals:renderGoals,cal:renderCal,graph:renderGraph,search:renderSearch,set:renderSet})[view]()}
 function renderAll(){renderView()}
 window.kokuchoBack=()=>{const d=document.querySelector('dialog[open]');if(d){d.close();return true}if(view!=='stamp'&&view!=='log'){show(S.set.tab||'stamp');return true}return false};
+/* 画面が前に出るたびにネイティブ側からも呼ばれる。ウィジェットから開いたときは目標を出す（編集中の画面は閉じず、入力を残す） */
+window.kokuchoOpen=()=>{if(window.Android?.goalsOpen?.())show('goals');autoGoals()};
 drawTok();applyFs();delete S.mode;save();show(view);
 if(S.sample){$('today').insertAdjacentHTML('afterend','<p class="mute" id="smp">表示中の記録はお試し用のサンプルです。設定のバックアップ読み込みか、記録を削除して使い始めてください。</p>');delete S.sample;save()}
+kokuchoOpen();
 }
 </script>
 </body>

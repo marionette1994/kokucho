@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 目標のウィジェット。余白を変えるときは GoalWidget.java の寸法も変える。文は選ぶ画面の見本（架空）で、表示のときに置き換わる -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/goal_bg" android:orientation="vertical" android:paddingHorizontal="14dp" android:paddingVertical="12dp">
+  <TextView android:id="@+id/life_title" style="@style/GoalTitle" android:text="生涯の目標"/>
+  <LinearLayout android:id="@+id/row0" style="@style/GoalRow">
+    <TextView style="@style/GoalChip" android:background="@drawable/goal_akane" android:text="茜"/>
+    <TextView android:id="@+id/text0" style="@style/GoalText" android:text="毎日を機嫌よく過ごす"/>
+  </LinearLayout>
+  <LinearLayout android:id="@+id/row1" style="@style/GoalRow">
+    <TextView style="@style/GoalChip" android:background="@drawable/goal_hanada" android:text="縹"/>
+    <TextView android:id="@+id/text1" style="@style/GoalText" android:text="学んだことを人に渡す"/>
+  </LinearLayout>
+  <LinearLayout android:id="@+id/row2" style="@style/GoalRow">
+    <TextView style="@style/GoalChip" android:background="@drawable/goal_yamabuki" android:text="山吹" android:textColor="@color/goal_on_yamabuki"/>
+    <TextView android:id="@+id/text2" style="@style/GoalText" android:text="よく歩きよく眠る"/>
+  </LinearLayout>
+  <FrameLayout android:layout_width="match_parent" android:layout_height="13dp" android:paddingVertical="6dp"><ImageView android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/goal_line" android:importantForAccessibility="no"/></FrameLayout>
+  <TextView android:id="@+id/sub_title" style="@style/GoalTitle" android:text="今月の目標"/>
+  <LinearLayout android:id="@+id/row3" style="@style/GoalRow">
+    <TextView style="@style/GoalChip" android:background="@drawable/goal_akane" android:text="茜"/>
+    <TextView android:id="@+id/text3" style="@style/GoalText" android:text="朝の散歩を続ける"/>
+  </LinearLayout>
+  <LinearLayout android:id="@+id/row4" style="@style/GoalRow">
+    <TextView style="@style/GoalChip" android:background="@drawable/goal_hanada" android:text="縹"/>
+    <TextView android:id="@+id/text4" style="@style/GoalText" android:text="本を二冊読む"/>
+  </LinearLayout>
+  <LinearLayout android:id="@+id/row5" style="@style/GoalRow">
+    <TextView style="@style/GoalChip" android:background="@drawable/goal_yamabuki" android:text="山吹" android:textColor="@color/goal_on_yamabuki"/>
+    <TextView android:id="@+id/text5" style="@style/GoalText" android:text="早寝の日を増やす"/>
+  </LinearLayout>
+</LinearLayout>
