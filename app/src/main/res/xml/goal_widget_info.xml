@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 日付の切り替えは GoalWidget の予約で行う。updatePeriodMillis は予約が動かなかったときの備え -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" tools:targetApi="31"
+  android:minWidth="250dp" android:minHeight="180dp" android:targetCellWidth="4" android:targetCellHeight="3"
+  android:minResizeWidth="180dp" android:minResizeHeight="110dp" android:resizeMode="horizontal|vertical"
+  android:updatePeriodMillis="10800000" android:initialLayout="@layout/goal_widget_empty" android:previewLayout="@layout/goal_widget"
+  android:description="@string/goal_widget_desc" android:widgetCategory="@integer/goal_widget_category"/>

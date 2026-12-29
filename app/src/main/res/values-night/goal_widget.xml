@@ -1,0 +1,10 @@
+<resources>
+  <color name="goal_bg">#211d18</color>
+  <color name="goal_ink">#ece5d6</color>
+  <color name="goal_mute">#b0a797</color>
+  <color name="goal_line">#4a4338</color>
+  <color name="goal_akane">#f0877f</color>
+  <color name="goal_hanada">#7fc0e3</color>
+  <color name="goal_yamabuki">#f8b500</color>
+  <color name="goal_on">#1c1a17</color>
+</resources>

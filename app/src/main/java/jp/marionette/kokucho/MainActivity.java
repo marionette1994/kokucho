@@ -25,6 +25,7 @@ public class MainActivity extends Activity {
   private WebView web;
   private ValueCallback<Uri[]> fileCb;
   private String pendingText;
+  private volatile boolean openGoals; // ウィジェットから開いた。画面側が goalsOpen() で受け取る
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
@@ -59,9 +60,17 @@ public class MainActivity extends Activity {
       }
     });
     web.addJavascriptInterface(new Bridge(), "Android");
+    if (b == null) noteGoals(getIntent());
     if (b != null) web.restoreState(b);
     else web.loadUrl("https://appassets.androidplatform.net/assets/index.html");
   }
+
+  // 履歴から開き直したときは、前のウィジェットの合図を使い回さない
+  private void noteGoals(Intent i) {
+    if (GoalWidget.OPEN.equals(i.getAction()) && (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) openGoals = true;
+  }
+  @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); noteGoals(i); }
+  @Override protected void onResume() { super.onResume(); web.evaluateJavascript("window.kokuchoOpen&&window.kokuchoOpen()", null); }
 
   @Override protected void onSaveInstanceState(Bundle o) { super.onSaveInstanceState(o); web.saveState(o); }
 
@@ -102,6 +111,13 @@ public class MainActivity extends Activity {
     @JavascriptInterface public boolean tokenDel(String name) { return known(name) && tokens().edit().remove(name).commit(); }
     @JavascriptInterface public String journalGet() { return journal().getString("tasks", ""); }
     @JavascriptInterface public boolean journalSet(String json) { return journal().edit().putString("tasks", json).commit(); }
+    @JavascriptInterface public String goalsGet() { return GoalWidget.store(MainActivity.this).getString("json", ""); }
+    @JavascriptInterface public boolean goalsSet(String json) {
+      boolean ok = GoalWidget.store(MainActivity.this).edit().putString("json", json).commit();
+      if (ok) GoalWidget.refresh(getApplicationContext());
+      return ok;
+    }
+    @JavascriptInterface public boolean goalsOpen() { boolean o = openGoals; openGoals = false; return o; }
     @JavascriptInterface public void copy(String text) {
       runOnUiThread(() -> ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("刻帖", text)));
     }

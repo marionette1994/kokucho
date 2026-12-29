@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- まだ一度も目標を読めていないとき -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/goal_bg" android:gravity="center_vertical" android:orientation="vertical" android:paddingHorizontal="14dp" android:paddingVertical="12dp">
+  <TextView style="@style/GoalTitle" android:text="目標をまだ読み込んでいません"/>
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="ここを押して刻帖を開き、「更新」を押してください。GitHub のトークンが未入力なら、先に「設定」で入力します。" android:textColor="@color/goal_ink" android:textSize="15sp"/>
+</LinearLayout>
